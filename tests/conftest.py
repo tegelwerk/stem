@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
 import socket
@@ -25,9 +26,16 @@ def tiled_server(tmp_path_factory: pytest.TempPathFactory):
     if uri:
         yield uri, os.environ.get("GLOSSY_TEST_TILED_API_KEY")
         return
-    tiled = shutil.which("tiled") or str(Path(sys.executable).parent / "tiled")
-    if not Path(tiled).exists():
-        pytest.skip("tiled server not installed")
+    missing = [m for m in ("sqlalchemy", "tiled.server") if importlib.util.find_spec(m) is None]
+    if missing:
+        pytest.skip(
+            f'Tiled server extras not installed ({", ".join(missing)}): run pip install -e ".[dev]"'
+        )
+    # Prefer the tiled next to this interpreter, so the server runs in the same env.
+    local = Path(sys.executable).parent / "tiled"
+    tiled = str(local) if local.exists() else shutil.which("tiled")
+    if not tiled:
+        pytest.skip("tiled command not found")
     port = _free_port()
     key = "testsecret"
     workdir = tmp_path_factory.mktemp("tiled")
