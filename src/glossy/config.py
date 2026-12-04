@@ -28,6 +28,20 @@ class Settings(BaseSettings):
     # Mock clock spec, e.g. "offset_ms=250,drift_ppm=100,jitter_ms=5,delay_ms=20".
     mock_clock: str = ""
 
+    # Transcription
+    # Backend: mock, faster-whisper or mlx-whisper. Empty: mlx-whisper on Apple
+    # Silicon, faster-whisper elsewhere, if installed; otherwise mock.
+    transcriber: str = ""
+    whisper_model: str = ""
+    whisper_device: str = "auto"
+    whisper_compute_type: str = "default"
+    transcribe_prompt: str = ""
+    workers: int = 1
+    # Mock transcriber faults
+    mock_transcribe_delay_ms: float = 0.0
+    mock_transcribe_noise_ms: float = 0.0
+    mock_transcribe_drop_rate: float = 0.0
+
     def token_map(self) -> dict[str, str]:
         pairs = [p.strip() for p in self.tokens.split(",") if p.strip()]
         out: dict[str, str] = {}

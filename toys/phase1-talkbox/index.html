@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLOSSY · Phase 1 · Talk box</title>
+<style>
+  :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
+  body { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 20px 0 8px; }
+  .sub { color: var(--quiet); font-size: 13px; margin-bottom: 16px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 0 0 12px; }
+  legend { font-size: 13px; color: var(--quiet); padding: 0 6px; }
+  label { font-size: 13px; margin-right: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  input, select, textarea { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; }
+  input[type=number] { width: 70px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+  button.secondary { background: white; color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  #ptt { width: 100%; padding: 28px; font-size: 18px; border-radius: 12px; user-select: none; touch-action: none; }
+  #ptt.rec { background: var(--bad); border-color: var(--bad); }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+  .stat { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px; }
+  .stat .k { font-size: 12px; color: var(--quiet); } .stat .v { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .row { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .row .head { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--quiet); }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--rule); }
+  .chip.done { color: var(--ok); border-color: var(--ok); } .chip.retrying, .chip.failed, .chip.rejected { color: var(--bad); border-color: var(--bad); }
+  .chip.pending, .chip.uploading, .chip.queued, .chip.processing { color: var(--warn); border-color: var(--warn); }
+  .text { font-size: 15px; margin: 6px 0; min-height: 20px; }
+  .ruler text { font-size: 11px; fill: var(--ink); } .ruler .t { fill: var(--quiet); font-size: 10px; }
+  audio { height: 28px; vertical-align: middle; }
+  #log { font-size: 12px; color: var(--quiet); max-height: 100px; overflow-y: auto; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<h1>GLOSSY · Phase 1 · Talk box</h1>
+<div class="sub">Hold the space bar or the button, speak, release. Each utterance comes back with a transcript and a time for every word.</div>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label>Server <input id="base" size="28"></label>
+  <label>Token <input id="token" value="dev" size="6"></label>
+  <button id="open">Open session</button>
+  <span id="sessionInfo" style="font-size:12px;color:var(--quiet)"></span>
+</fieldset>
+
+<fieldset>
+  <legend>Input</legend>
+  <label><input type="radio" name="src" value="mic" checked> Microphone</label>
+  <label><input type="radio" name="src" value="mock"> Mock microphone (scripted)</label>
+  <div id="mockBox" style="display:none;margin-top:8px">
+    <div style="font-size:12px;color:var(--quiet);margin-bottom:4px">One script per line. Each press plays the next line as tones; with the mock transcriber the server returns the script with its exact word times.</div>
+    <textarea id="scripts" rows="4" style="width:100%">this is a cat and that one is a dog
+these are lipid droplets and this one is probably a vacuole
+switch to amber otter
+label this as xylem vessel</textarea>
+    <button class="secondary" id="playNext" style="margin-top:6px">Play next line (press and release automatically)</button>
+  </div>
+</fieldset>
+
+<button id="ptt" disabled>Open a session first</button>
+
+<fieldset style="margin-top:12px">
+  <legend>Network and server faults</legend>
+  <label><input type="checkbox" id="offline"> Offline (hold uploads)</label>
+  <label>Upload fail rate <input type="number" id="fail" value="0" step="0.1" min="0" max="1"></label>
+  <label>Upload delay ms <input type="number" id="delay" value="0"></label>
+  <button class="secondary" id="applyNet">Apply</button>
+  <button class="secondary" id="resend">Resend last clip (duplicate test)</button>
+  <div style="margin-top:8px" id="mockTr"></div>
+</fieldset>
+
+<div class="grid">
+  <div class="stat"><div class="k">Transcriber</div><div class="v" id="trName" style="font-size:13px">–</div></div>
+  <div class="stat"><div class="k">Utterances</div><div class="v" id="nUtt">0</div></div>
+  <div class="stat"><div class="k">Waiting to upload</div><div class="v" id="nPending">0</div></div>
+  <div class="stat"><div class="k">Release → transcript, median ms (no faults)</div><div class="v" id="latency">–</div></div>
+  <div class="stat"><div class="k">Clock offset ms</div><div class="v" id="offset">–</div></div>
+</div>
+
+<h2>Utterances</h2>
+<div id="rows"></div>
+<div id="log"></div>
+
+<script type="module">
+import { ClockSync } from "../../clients/js/clock.js";
+import { flakyFetch, mockMicrophone } from "../../clients/js/mock.js";
+import { PushToTalk } from "../../clients/js/recorder.js";
+import { Uploader, IndexedDBStorage, MemoryStorage } from "../../clients/js/uploader.js";
+import { ResultStream } from "../../clients/js/stream.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
+$("base").value = location.origin;
+
+const params = new URLSearchParams(location.search);
+let session = null, clock = null, uploader = null, stream = null, lastClip = null;
+let net = { failRate: 0, delay: 0 };
+const rows = new Map(); // id -> {clip, status, utterance, transcript, releasedAt, transcriptAt, el}
+let scriptIndex = 0;
+
+const ptt = new PushToTalk({ keepStream: true });
+let mock = null; // active mock microphone for the current press
+
+function source() { return document.querySelector("input[name=src]:checked").value; }
+document.querySelectorAll("input[name=src]").forEach((r) => r.onchange = () => {
+  $("mockBox").style.display = source() === "mock" ? "block" : "none";
+  ptt.stream = null;
+});
+
+function nextScript() {
+  const lines = $("scripts").value.split("\n").map((s) => s.trim()).filter(Boolean);
+  const line = lines[scriptIndex % lines.length];
+  scriptIndex += 1;
+  return line;
+}
+
+// Called at each press: returns the context sent with the utterance.
+function pressContext() {
+  if (source() !== "mock") return {};
+  const text = nextScript();
+  mock = mockMicrophone(text);
+  ptt.stream = mock.stream;
+  mock.start();
+  return { mock_script: JSON.stringify({ text, words: mock.script.words, mock: true }), mock_duration_ms: mock.script.durationMs };
+}
+
+ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
+ptt.on("error", (e) => log(`recorder error: ${e.name || e}`));
+ptt.on("clip", async (clip) => {
+  $("ptt").classList.remove("rec"); $("ptt").textContent = "Hold to talk (or hold space)";
+  if (mock) { setTimeout(((m) => () => m.stop())(mock), 200); mock = null; ptt.stream = null; }
+  lastClip = clip;
+  // Clips recorded offline or under injected faults are left out of the latency median.
+  rows.set(clip.id, { clip, status: "pending", releasedAt: clip.pressEnd, held: !uploader.online || net.failRate > 0 || net.delay > 0 });
+  render(clip.id);
+  await uploader.add(clip);
+});
+
+async function openSession() {
+  const base = $("base").value, token = $("token").value;
+  const r = await fetch(`${base}/sessions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "phase1 talk box", metadata: { toy: "phase1-talkbox", userAgent: navigator.userAgent } }) });
+  if (!r.ok) { log(`open failed ${r.status}`); return; }
+  session = await r.json();
+  $("sessionInfo").textContent = `session ${session.session_id}`;
+  clock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
+  clock.onUpdate((e) => { $("offset").textContent = e.offset.toFixed(1); });
+  await clock.measure(); clock.start();
+  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`glossy-${session.session_id}`);
+  uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "talkbox", clock, storage,
+    fetch: (...a) => flakyFetch({ upMs: net.delay, failRate: net.failRate })(...a), minBackoffMs: 300, maxBackoffMs: 4000 });
+  uploader.onStatus((id, s) => {
+    const row = rows.get(id) || rows.set(id, { status: s.state }).get(id);
+    row.status = s.state === "sent" ? (row.utterance?.status || "queued") : s.state;
+    row.attempts = s.attempts;
+    if (s.duplicate) { row.duplicates = (row.duplicates || 0) + 1; log(`duplicate upload of ${id.slice(0, 8)} accepted as the same utterance`); }
+    if (s.error) row.error = s.error;
+    render(id); stats();
+  });
+  stream = new ResultStream({ baseUrl: base, sessionId: session.session_id, token }).connect();
+  stream.on((m) => {
+    if (m.type !== "utterance" && m.type !== "transcript") return;
+    const id = m.utterance.utterance_id;
+    const row = rows.get(id) || rows.set(id, {}).get(id);
+    row.utterance = m.utterance; row.status = m.utterance.status;
+    if (m.type === "transcript") { row.transcript = m.transcript; row.transcriptAt = performance.timeOrigin + performance.now(); }
+    render(id); stats();
+  });
+  const h = await (await fetch(`${base}/health`)).json();
+  $("trName").textContent = `${h.transcriber.backend} · ${h.transcriber.model}`;
+  refreshMockTranscriber();
+  ptt.bindKey(window, pressContext);
+  ptt.bindButton($("ptt"), pressContext);
+  $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space)";
+  log(`session ${session.session_id} opened`);
+}
+
+async function refreshMockTranscriber() {
+  const r = await fetch(`${$("base").value}/mock/transcriber`);
+  if (r.status === 404) { $("mockTr").innerHTML = ""; return; }
+  const s = await r.json();
+  $("mockTr").innerHTML = `<b style="font-size:13px">Mock transcriber</b>
+    <label>delay ms <input type="number" id="trDelay" value="${s.delay_ms}"></label>
+    <label>word time noise ms <input type="number" id="trNoise" value="${s.noise_ms}"></label>
+    <label>word drop rate <input type="number" id="trDrop" value="${s.drop_rate}" step="0.05"></label>
+    <button class="secondary" id="applyTr">Apply</button>`;
+  $("applyTr").onclick = async () => {
+    await fetch(`${$("base").value}/mock/transcriber`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${$("token").value}` },
+      body: JSON.stringify({ delay_ms: +$("trDelay").value, noise_ms: +$("trNoise").value, drop_rate: +$("trDrop").value }) });
+    log("mock transcriber updated");
+  };
+}
+
+function ruler(tr, durationMs) {
+  const W = 900, H = 46, L = 4;
+  const words = tr?.words || [];
+  const end = Math.max(durationMs || 0, ...words.map((w) => w.end_ms), 1);
+  const X = (t) => L + (t / end) * (W - 2 * L);
+  const ticks = [];
+  for (let t = 0; t <= end; t += end > 6000 ? 1000 : 500) ticks.push(t);
+  return `<svg class="ruler" viewBox="0 0 ${W} ${H}" width="100%">
+    <line x1="${L}" x2="${W - L}" y1="34" y2="34" stroke="#d9d8d2"/>
+    ${ticks.map((t, i) => `<line x1="${X(t)}" x2="${X(t)}" y1="31" y2="37" stroke="#a3a29b"/><text class="t" x="${X(t)}" y="46" text-anchor="${i === 0 ? "start" : "middle"}">${(t / 1000).toFixed(1)}${i === 0 ? " s" : ""}</text>`).join("")}
+    ${words.map((w, i) => `<rect x="${X(w.start_ms)}" y="${i % 2 ? 16 : 4}" width="${Math.max(2, X(w.end_ms) - X(w.start_ms))}" height="12" rx="3" fill="#2f6fde" fill-opacity="${0.15 + 0.6 * (w.probability ?? 1)}"/>
+      <text x="${X(w.start_ms) + 2}" y="${i % 2 ? 26 : 14}">${escapeHtml(w.word)}</text>`).join("")}
+  </svg>`;
+}
+
+function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+function render(id) {
+  const row = rows.get(id);
+  if (!row) return;
+  if (!row.el) {
+    row.el = document.createElement("div");
+    row.el.className = "row";
+    row.el.dataset.id = id;
+    $("rows").prepend(row.el);
+  }
+  const dur = row.clip ? row.clip.pressEnd - row.clip.audioStart : null;
+  const lat = row.transcriptAt && row.releasedAt ? row.transcriptAt - row.releasedAt : null;
+  row.latency = lat;
+  const src = row.utterance && row.status !== "pending"
+    ? `${$("base").value}/sessions/${session.session_id}/utterances/${id}/audio?token=${encodeURIComponent($("token").value)}`
+    : row.clip ? URL.createObjectURL(row.clip.blob) : "";
+  if (!row.audioSrc || (row.audioSrc.startsWith("blob:") && src.startsWith("http"))) row.audioSrc = src;
+  row.el.innerHTML = `<div class="head"><span class="chip ${row.status}">${row.status}</span>
+      <span>${id.slice(0, 8)}</span>
+      ${dur ? `<span>${(dur / 1000).toFixed(1)} s</span>` : ""}
+      ${row.attempts > 1 ? `<span>${row.attempts} attempts</span>` : ""}
+      ${row.duplicates ? `<span>${row.duplicates} duplicate upload(s), one record</span>` : ""}
+      ${lat != null ? `<span>release → transcript ${lat.toFixed(0)} ms</span>` : ""}
+      ${row.transcript ? `<span>${row.transcript.backend} · ${row.transcript.elapsed_ms.toFixed(0)} ms on server</span>` : ""}
+      ${row.audioSrc ? `<audio controls preload="none" src="${row.audioSrc}"></audio>` : ""}</div>
+    <div class="text">${row.transcript ? escapeHtml(row.transcript.text) : row.error ? `<span class="bad">${escapeHtml(row.error)}</span>` : "…"}</div>
+    ${row.transcript ? ruler(row.transcript, dur) : ""}`;
+}
+
+async function stats() {
+  $("nUtt").textContent = rows.size;
+  if (uploader) $("nPending").textContent = (await uploader.pending()).length;
+  const lats = [...rows.values()].filter((r) => !r.held && (r.attempts || 1) === 1 && !r.duplicates)
+    .map((r) => r.latency).filter((x) => x != null).sort((a, b) => a - b);
+  if (lats.length) $("latency").textContent = lats[Math.floor(lats.length / 2)].toFixed(0);
+}
+
+async function playNext() {
+  if (!session) return;
+  $("mockBox").style.display = "block";
+  document.querySelector("input[name=src][value=mock]").checked = true;
+  await ptt.start(pressContext());
+  const dur = JSON.parse(ptt.current?.context?.mock_duration_ms ?? 0) || 2000;
+  await new Promise((r) => setTimeout(r, dur + 150));
+  return ptt.stop();
+}
+
+$("open").onclick = openSession;
+$("playNext").onclick = playNext;
+$("offline").onchange = () => { uploader?.setOnline(!$("offline").checked); log($("offline").checked ? "offline: uploads held" : "online: uploading"); stats(); };
+$("applyNet").onclick = () => { net = { failRate: +$("fail").value, delay: +$("delay").value }; log(`network: fail ${net.failRate}, delay ${net.delay} ms`); };
+$("resend").onclick = () => { if (lastClip) { uploader.add(lastClip); log(`resent ${lastClip.id.slice(0, 8)}`); } };
+
+window.talkbox = { get session() { return session; }, get uploader() { return uploader; }, rows, playNext, openSession,
+  setOffline(v) { $("offline").checked = v; $("offline").onchange(); },
+  resendLast() { $("resend").onclick(); } };
+</script>
+</body>
+</html>

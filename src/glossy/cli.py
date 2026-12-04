@@ -22,12 +22,18 @@ def _serve(args: argparse.Namespace) -> int:
         overrides["mock"] = True
     if args.mock_clock:
         overrides["mock_clock"] = args.mock_clock
+    if args.transcriber:
+        overrides["transcriber"] = args.transcriber
+    if args.model:
+        overrides["whisper_model"] = args.model
     settings = Settings(**overrides)  # type: ignore[arg-type]
     store = MemoryStore() if args.memory else None
     app = create_app(settings, store=store)
     root = app.state.static_root
     where = f"{root}" if root else "not found (run from the repo or set GLOSSY_STATIC_ROOT)"
     scheme = "https" if args.cert else "http"
+    tr = app.state.transcriber
+    print(f"GLOSSY transcriber: {tr.name} ({tr.model})")
     print(f"GLOSSY toys: {where}")
     if root:
         print(f"open {scheme}://{args.host}:{args.port}/")
@@ -90,6 +96,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--memory", action="store_true", help="in-memory store instead of Tiled")
     s.add_argument("--mock", action="store_true", help="enable mock clock and /mock endpoints")
     s.add_argument("--mock-clock", help="e.g. offset_ms=250,drift_ppm=100,jitter_ms=5")
+    s.add_argument(
+        "--transcriber",
+        help="mock, faster-whisper or mlx-whisper (default: best installed, else mock)",
+    )
+    s.add_argument("--model", help="Whisper model name or path")
     s.add_argument("--log-level", default="info")
     s.set_defaults(func=_serve)
 

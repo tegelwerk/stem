@@ -1,28 +1,48 @@
-"""GLOSSY HTTP API (Phase 0: health, sessions, clock, mock controls)."""
+"""GLOSSY HTTP API: health, sessions, clock, utterances, result stream, mock controls."""
 
 from __future__ import annotations
 
+import asyncio
+import json
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Form,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from glossy import __version__
 from glossy.clock import Clock, MockClock
 from glossy.config import Settings
+from glossy.pipeline import Hub, Pipeline
 from glossy.store import (
     SESSION_SCHEMA,
+    UTTERANCE_SCHEMA,
     MemoryStore,
     SessionExists,
     SessionNotFound,
     Store,
     TiledStore,
+    UtteranceNotFound,
 )
+from glossy.transcribe import MockTranscriber, Transcriber, default_kind, make_transcriber
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -78,11 +98,43 @@ class MockClockIn(BaseModel):
     delay_ms: float | None = None
 
 
-def current_user(request: Request, authorization: Annotated[str | None, Header()] = None) -> str:
-    """Phase 0 bearer-token stub: tokens come from settings as token:user pairs."""
-    if not authorization or not authorization.lower().startswith("bearer "):
+class MockTranscriberIn(BaseModel):
+    delay_ms: float | None = None
+    noise_ms: float | None = None
+    drop_rate: float | None = None
+
+
+class UtteranceMeta(BaseModel):
+    """Sent as the JSON form field 'meta' with each upload."""
+
+    client_id: str | None = None
+    mime: str | None = None
+    press_start_local_ms: float | None = None
+    press_end_local_ms: float | None = None
+    audio_start_local_ms: float | None = Field(
+        default=None, description="When the recorder actually started (local clock)"
+    )
+    clock_offset_ms: float | None = Field(
+        default=None, description="Server minus local, from the client's clock sync"
+    )
+    clock_rtt_ms: float | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
+
+
+def current_user(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    token: Annotated[str | None, Query()] = None,
+) -> str:
+    """Bearer-token stub: tokens come from settings as token:user pairs.
+
+    A ?token= query parameter is accepted too, for <audio src> and WebSockets,
+    which cannot set headers.
+    """
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization.split(" ", 1)[1].strip()
+    if not token:
         raise HTTPException(401, "missing bearer token")
-    token = authorization.split(" ", 1)[1].strip()
     user: str | None = request.app.state.tokens.get(token)
     if user is None:
         raise HTTPException(401, "unknown token")
@@ -96,6 +148,7 @@ def create_app(
     settings: Settings | None = None,
     store: Store | None = None,
     clock: Clock | None = None,
+    transcriber: Transcriber | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     if store is None:
@@ -107,9 +160,37 @@ def create_app(
             else Clock()
         )
     tokens = settings.token_map()
+    if transcriber is None:
+        kind = settings.transcriber or default_kind()
+        transcriber = make_transcriber(
+            kind,
+            model=settings.whisper_model,
+            device=settings.whisper_device,
+            compute_type=settings.whisper_compute_type,
+            mock_delay_ms=settings.mock_transcribe_delay_ms,
+            mock_noise_ms=settings.mock_transcribe_noise_ms,
+            mock_drop_rate=settings.mock_transcribe_drop_rate,
+        )
+    hub = Hub()
+    pipeline = Pipeline(
+        store,
+        transcriber,
+        hub,
+        clock,
+        prompt=settings.transcribe_prompt or None,
+        workers=settings.workers,
+    )
 
-    app = FastAPI(title="GLOSSY", version=__version__)
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
+        await pipeline.start()
+        yield
+        await pipeline.stop()
+
+    app = FastAPI(title="GLOSSY", version=__version__, lifespan=lifespan)
     app.state.settings = settings
+    app.state.pipeline = pipeline
+    app.state.transcriber = transcriber
     app.state.store = store
     app.state.clock = clock
     app.add_middleware(
@@ -132,6 +213,8 @@ def create_app(
             "store_ok": store.ping(),
             "mock": isinstance(clock, MockClock),
             "static_root": str(static_root) if static_root else None,
+            "transcriber": {"backend": transcriber.name, "model": transcriber.model},
+            "queue": pipeline.queue.qsize(),
         }
 
     @app.get("/", response_class=HTMLResponse)
@@ -190,6 +273,118 @@ def create_app(
     async def global_clock(t0: Annotated[float | None, Query()] = None) -> ClockOut:
         return await _clock_reply(clock, t0)
 
+    # Utterances
+
+    @app.put("/sessions/{session_id}/utterances/{utterance_id}")
+    async def put_utterance(
+        session_id: str,
+        utterance_id: str,
+        user: User,
+        audio: Annotated[UploadFile, File()],
+        meta: Annotated[str, Form()] = "{}",
+    ) -> JSONResponse:
+        try:
+            m = UtteranceMeta.model_validate(json.loads(meta or "{}"))
+        except Exception as e:
+            raise HTTPException(422, f"bad meta: {e}") from e
+        _check_id(utterance_id)
+        data = await audio.read()
+        if not data:
+            raise HTTPException(422, "empty audio")
+        off = m.clock_offset_ms
+
+        def corr(t: float | None) -> float | None:
+            return None if t is None or off is None else t + off
+
+        record: dict[str, Any] = {
+            "schema": UTTERANCE_SCHEMA,
+            "utterance_id": utterance_id,
+            "session_id": session_id,
+            "speaker": user,
+            "client_id": m.client_id,
+            "mime": m.mime or audio.content_type,
+            "bytes": len(data),
+            "press_start_local_ms": m.press_start_local_ms,
+            "press_end_local_ms": m.press_end_local_ms,
+            "audio_start_local_ms": m.audio_start_local_ms,
+            "clock_offset_ms": off,
+            "clock_rtt_ms": m.clock_rtt_ms,
+            "press_start_ms": corr(m.press_start_local_ms),
+            "press_end_ms": corr(m.press_end_local_ms),
+            "audio_start_ms": corr(m.audio_start_local_ms),
+            "received_ms": clock.now_ms(),
+            "status": "queued",
+            "context": m.context,
+        }
+        try:
+            stored, created = await asyncio.to_thread(
+                store.put_utterance, session_id, utterance_id, record, data
+            )
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+        if created:
+            await hub.publish(session_id, {"type": "utterance", "utterance": stored})
+            await pipeline.submit(session_id, utterance_id, audio=data, record=stored)
+        stored["tiled_uri"] = store.utterance_uri(session_id, utterance_id)
+        return JSONResponse(stored, status_code=201 if created else 200)
+
+    @app.get("/sessions/{session_id}/utterances")
+    async def list_utterances(session_id: str, user: User) -> list[dict[str, Any]]:
+        try:
+            utts = await asyncio.to_thread(store.list_utterances, session_id)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+        return sorted(utts, key=lambda u: u.get("received_ms") or 0)
+
+    @app.get("/sessions/{session_id}/utterances/{utterance_id}")
+    async def get_utterance(session_id: str, utterance_id: str, user: User) -> dict[str, Any]:
+        try:
+            rec = await asyncio.to_thread(store.get_utterance, session_id, utterance_id)
+            trs = await asyncio.to_thread(store.get_transcripts, session_id, utterance_id)
+        except (SessionNotFound, UtteranceNotFound) as e:
+            raise HTTPException(404, str(e)) from e
+        rec["tiled_uri"] = store.utterance_uri(session_id, utterance_id)
+        return {"utterance": rec, "transcripts": trs}
+
+    @app.get("/sessions/{session_id}/utterances/{utterance_id}/audio")
+    async def get_audio(session_id: str, utterance_id: str, user: User) -> Response:
+        try:
+            rec = await asyncio.to_thread(store.get_utterance, session_id, utterance_id)
+            data = await asyncio.to_thread(store.get_audio, session_id, utterance_id)
+        except (SessionNotFound, UtteranceNotFound) as e:
+            raise HTTPException(404, str(e)) from e
+        mime = (rec.get("mime") or "application/octet-stream").split(";")[0]
+        return Response(data, media_type=mime)
+
+    @app.post("/sessions/{session_id}/utterances/{utterance_id}/transcribe", status_code=202)
+    async def retranscribe(session_id: str, utterance_id: str, user: User) -> dict[str, Any]:
+        try:
+            rec = await asyncio.to_thread(
+                store.update_utterance, session_id, utterance_id, {"status": "queued"}
+            )
+        except (SessionNotFound, UtteranceNotFound) as e:
+            raise HTTPException(404, str(e)) from e
+        await pipeline.submit(session_id, utterance_id)
+        return rec
+
+    @app.websocket("/sessions/{session_id}/stream")
+    async def stream(ws: WebSocket, session_id: str, token: str | None = None) -> None:
+        if token is None or token not in tokens:
+            await ws.close(code=4401)
+            return
+        await ws.accept()
+        hub.add(session_id, ws)
+        await ws.send_json({"type": "hello", "session_id": session_id, "server_ms": clock.now_ms()})
+        try:
+            while True:
+                msg = await ws.receive_text()
+                if msg == "ping":
+                    await ws.send_json({"type": "pong", "server_ms": clock.now_ms()})
+        except WebSocketDisconnect:
+            pass
+        finally:
+            hub.remove(session_id, ws)
+
     # Mock controls, only when the clock is a MockClock.
     if isinstance(clock, MockClock):
         mock_clock = clock
@@ -203,11 +398,32 @@ def create_app(
             mock_clock.configure(**body.model_dump(exclude_none=True))
             return mock_clock.state()
 
+    if isinstance(transcriber, MockTranscriber):
+        mock_tr = transcriber
+
+        @app.get("/mock/transcriber")
+        def get_mock_transcriber() -> dict[str, float]:
+            return mock_tr.state()
+
+        @app.put("/mock/transcriber")
+        def set_mock_transcriber(body: MockTranscriberIn, user: User) -> dict[str, float]:
+            mock_tr.configure(**body.model_dump(exclude_none=True))
+            return mock_tr.state()
+
     if static_root is not None:
         for prefix, rel in (("/toys", "toys"), ("/clients", "clients")):
             app.mount(prefix, StaticFiles(directory=static_root / rel, html=True), name=rel)
 
     return app
+
+
+def _check_id(utterance_id: str) -> None:
+    if (
+        not utterance_id
+        or len(utterance_id) > 64
+        or not all(c.isalnum() or c in "-_" for c in utterance_id)
+    ):
+        raise HTTPException(422, "utterance id must be 1-64 letters, digits, - or _")
 
 
 async def _clock_reply(clock: Clock, t0: float | None) -> ClockOut:

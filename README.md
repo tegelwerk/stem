@@ -4,7 +4,7 @@
 
 Push-to-talk annotation for scientific images: an expert points and speaks, and GLOSSY links each word to the data item being pointed at, against a preloaded ontology. See [DESIGN.md](DESIGN.md) and the [phase plan](docs/phases/README.md).
 
-**Status:** Phase 0 (foundations): service skeleton, Tiled store, sessions, clock sync, mocks.
+**Status:** Phase 0 done. Phase 1 (push-to-talk and transcription) built and tested with mocks; Whisper benchmarks pending on the Mac and the Spark.
 
 ## Setup
 
@@ -16,7 +16,16 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
 ```
 
-The same commands work on the DGX Spark (Linux aarch64) and on a Mac (Apple Silicon). Phase 0 has no GPU or compiled dependencies.
+The same commands work on the DGX Spark (Linux aarch64) and on a Mac (Apple Silicon).
+
+A real transcriber is optional; without one GLOSSY uses the mock transcriber.
+
+```bash
+pip install -e ".[dev,mlx]"       # Mac: mlx-whisper (Metal); also needs ffmpeg: brew install ffmpeg
+pip install -e ".[dev,whisper]"   # Spark or any Linux: faster-whisper
+```
+
+The first transcription downloads the Whisper model (about 1.5 GB for large-v3-turbo).
 
 ## Run
 
@@ -41,7 +50,12 @@ glossy serve --port 8443
 
 Without Tiled, `glossy serve --memory` keeps sessions in memory.
 
-Open the Phase 0 toy at <http://127.0.0.1:8443/toys/phase0-session/>.
+The transcriber is picked automatically (mlx-whisper on a Mac, faster-whisper elsewhere, if installed; otherwise the mock). Choose it explicitly with `--transcriber mock|mlx-whisper|faster-whisper` and `--model <name>`. The startup lines say which transcriber and which toy folder are in use.
+
+Open <http://127.0.0.1:8443/> for the list of toy pages:
+
+- `phase0-session`: clock sync and clock faults
+- `phase1-talkbox`: hold space (or the button), speak, release; transcripts with word timings, audio playback, offline and failure switches
 
 ### HTTPS, needed for phones and the microphone
 
@@ -69,6 +83,9 @@ Everything time- and speech-dependent can be faked, so tests do not need a perso
 | Network delay (asymmetric), jitter, failures | `clients/js/mock.js` `flakyFetch` | pass as `fetch` to `ClockSync` |
 | Scripted speech with known word timings, plus audio | `glossy.mock.scripted_utterance` | `.to_wav_bytes()`, `.script_json()` |
 | Fake microphone | `clients/js/mock.js` `mockMicrophone` | a `MediaStream` playing one tone per scripted word |
+| Transcriber that returns the script | `glossy.transcribe.MockTranscriber` | `--transcriber mock`; with mock audio it returns the script and its exact word times |
+| Transcriber faults: delay, word-time noise, dropped words | same | `PUT /mock/transcriber` or the Talk box controls |
+| Offline, failing or slow uploads | Talk box page | offline switch, fail rate, delay |
 
 The Phase 0 toy page exposes the clock faults as controls. With `--mock`, set a server offset of 500 ms and watch the estimated offset follow it; add 80 ms of uplink delay and see the estimate shift by half the asymmetry.
 
@@ -76,15 +93,31 @@ The Phase 0 toy page exposes the clock faults as controls. With `--mock`, set a 
 
 ```bash
 pytest                                   # starts a temporary Tiled server for the store tests
-node --test clients/js/test/*.test.mjs   # clock estimator and mocks
+node --test clients/js/test/*.test.mjs   # clock estimator, mocks, upload queue
 ruff check . && mypy src
+```
+
+Browser checks with Playwright (`pip install playwright && playwright install chromium`), against a running server:
+
+```bash
+glossy serve --mock --transcriber mock --port 8443
+python scripts/e2e_phase0.py            # clock faults
+python scripts/e2e_phase1.py            # scripted utterances, space bar, offline, duplicates, failures, audio
+```
+
+Phase 1 acceptance with a real transcriber (speech synthesised with `say` on a Mac or `espeak-ng` on Linux):
+
+```bash
+glossy serve --transcriber mlx-whisper --port 8443      # Mac
+glossy serve --transcriber faster-whisper --port 8443   # Spark
+python scripts/bench_phase1.py                          # word error rate, latency, word timing
 ```
 
 ## Layout
 
 ```
-src/glossy/        service: api/, store.py (Tiled), clock.py, mock/, cli.py
-clients/js/        browser helpers used by the toys: clock.js, mock.js
+src/glossy/        service: api/, store.py (Tiled), pipeline.py, transcribe.py, clock.py, mock/, cli.py
+clients/js/        browser helpers used by the toys: clock.js, mock.js, recorder.js, uploader.js, stream.js
 toys/              one throwaway partner application per phase
 docs/phases/       implementation plan, one document per phase
 tests/
