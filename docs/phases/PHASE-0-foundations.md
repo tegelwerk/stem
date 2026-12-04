@@ -1,6 +1,6 @@
 # Phase 0 — Foundations
 
-**Status:** in progress: built and tested in the cloud workspace on 2026-12-04; Spark, Mac and phone checks outstanding
+**Status:** done (accepted 2026-12-04 on the Mac; Spark and phone checks deferred)
 **Builds on:** nothing
 **Design sections:** §3, §4 (Session), §6 (clock alignment), §10, §13
 
@@ -77,7 +77,7 @@ Cloud workspace (x86_64, no GPU), Tiled 0.2.23, headless Chrome, 2026-12-04:
 | 80 ms extra uplink delay | 840.6 ms (expected 840: half the asymmetry) |
 | Server jitter 5 ms and 20 % failed requests | −0.2 ms (expected 0) |
 
-Mac (Apple Silicon, Python 3.11, mamba env), 2026-12-04: Python tests 12 passed, including live Tiled.
+Mac (Apple Silicon, Python 3.11, mamba env), 2026-12-04: Python tests passed, including live Tiled; toy page tested by hand.
 
 Still to do: run on the DGX Spark from the README alone, run the toy page on the Mac, open the page from a phone over HTTPS, and a 10-minute stability run on the LAN.
 
@@ -93,3 +93,5 @@ Still to do: run on the DGX Spark from the README alone, run the toy page on the
 | 2026-12-04 | Mocks added to scope: clock faults, network faults, scripted speech, fake microphone | Test time and speech handling without a person or a misbehaving network |
 | 2026-12-04 | Clock endpoint returns t0, t1, t2 (NTP style) rather than one timestamp | Lets the client separate offset from round-trip delay |
 | 2026-12-04 | Tiled API keys must be alphanumeric | Tiled rejects other characters at startup |
+| 2026-12-04 | Toy and client folders found from GLOSSY_STATIC_ROOT, then the working directory, then the source tree | The installed package location was not the repo on the Mac |
+| 2026-12-04 | Phase accepted on the Mac; Spark and phone checks deferred to the start of Phase 1 | Mac results sufficient to proceed |
