@@ -102,3 +102,21 @@ def test_sessions_in_tiled(tiled_server) -> None:
     again = TiledStore(uri, key, root=root)
     assert s["session_id"] in again.list_sessions()
     assert again.get_session(s["session_id"])["metadata"] == {"k": [1, 2]}
+
+
+def test_toys_served_from_cwd(tmp_path, monkeypatch) -> None:
+    (tmp_path / "toys" / "demo").mkdir(parents=True)
+    (tmp_path / "toys" / "demo" / "index.html").write_text("<p>demo</p>")
+    (tmp_path / "clients").mkdir()
+    monkeypatch.chdir(tmp_path)
+    c = TestClient(create_app(Settings(), store=MemoryStore()))
+    assert c.get("/health").json()["static_root"] == str(tmp_path.resolve())
+    assert "demo" in c.get("/").text
+    assert c.get("/toys/demo/").text == "<p>demo</p>"
+
+
+def test_toys_from_setting(tmp_path) -> None:
+    (tmp_path / "toys").mkdir()
+    (tmp_path / "clients").mkdir()
+    s = Settings(static_root=str(tmp_path))
+    assert create_app(s, store=MemoryStore()).state.static_root == tmp_path.resolve()

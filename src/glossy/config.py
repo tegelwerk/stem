@@ -19,6 +19,9 @@ class Settings(BaseSettings):
 
     # Serve the toy applications and JS clients from the API (development only).
     serve_toys: bool = True
+    # Folder holding toys/ and clients/. Empty: the current directory if it has
+    # them, else the repository the package was installed from.
+    static_root: str = ""
 
     # Mock mode: enables /mock endpoints and a mock clock configured by mock_clock.
     mock: bool = False

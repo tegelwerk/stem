@@ -25,6 +25,12 @@ def _serve(args: argparse.Namespace) -> int:
     settings = Settings(**overrides)  # type: ignore[arg-type]
     store = MemoryStore() if args.memory else None
     app = create_app(settings, store=store)
+    root = app.state.static_root
+    where = f"{root}" if root else "not found (run from the repo or set GLOSSY_STATIC_ROOT)"
+    scheme = "https" if args.cert else "http"
+    print(f"GLOSSY toys: {where}")
+    if root:
+        print(f"open {scheme}://{args.host}:{args.port}/")
     uvicorn.run(
         app,
         host=args.host,

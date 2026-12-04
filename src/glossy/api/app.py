@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,16 @@ from glossy.store import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def find_static_root(configured: str = "") -> Path | None:
+    """Folder containing toys/ and clients/: setting, then cwd, then the source tree."""
+    candidates = [Path(configured)] if configured else []
+    candidates += [Path.cwd(), REPO_ROOT]
+    for c in candidates:
+        if (c / "toys").is_dir() and (c / "clients").is_dir():
+            return c.resolve()
+    return None
 
 
 class OntologyRef(BaseModel):
@@ -109,6 +120,8 @@ def create_app(
     )
 
     app.state.tokens = tokens
+    static_root = find_static_root(settings.static_root) if settings.serve_toys else None
+    app.state.static_root = static_root
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -118,7 +131,22 @@ def create_app(
             "store": type(store).__name__,
             "store_ok": store.ping(),
             "mock": isinstance(clock, MockClock),
+            "static_root": str(static_root) if static_root else None,
         }
+
+    @app.get("/", response_class=HTMLResponse)
+    def index() -> str:
+        toys = (
+            sorted(p.name for p in (static_root / "toys").iterdir() if p.is_dir())
+            if static_root
+            else []
+        )
+        items = "".join(f'<li><a href="/toys/{t}/">{t}</a></li>' for t in toys)
+        note = (
+            items
+            or "<li>No toys found. Run from the repository folder or set GLOSSY_STATIC_ROOT.</li>"
+        )
+        return f"<!doctype html><title>GLOSSY</title><h1>GLOSSY {__version__}</h1><ul>{note}</ul>"
 
     @app.post("/sessions", response_model=SessionOut, status_code=201)
     def create_session(body: SessionCreate, user: User) -> SessionOut:
@@ -175,11 +203,9 @@ def create_app(
             mock_clock.configure(**body.model_dump(exclude_none=True))
             return mock_clock.state()
 
-    if settings.serve_toys:
+    if static_root is not None:
         for prefix, rel in (("/toys", "toys"), ("/clients", "clients")):
-            path = REPO_ROOT / rel
-            if path.is_dir():
-                app.mount(prefix, StaticFiles(directory=path, html=True), name=rel)
+            app.mount(prefix, StaticFiles(directory=static_root / rel, html=True), name=rel)
 
     return app
 
