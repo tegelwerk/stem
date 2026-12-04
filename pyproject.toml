@@ -39,6 +39,7 @@ packages = ["src/glossy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["tiled: needs a running Tiled server (started by the fixture)"]
+filterwarnings = ["ignore:The opentelemetry._logs module is deprecated:DeprecationWarning"]
 
 [tool.ruff]
 line-length = 100

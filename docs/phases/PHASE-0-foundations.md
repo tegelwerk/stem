@@ -77,7 +77,9 @@ Cloud workspace (x86_64, no GPU), Tiled 0.2.23, headless Chrome, 2026-12-04:
 | 80 ms extra uplink delay | 840.6 ms (expected 840: half the asymmetry) |
 | Server jitter 5 ms and 20 % failed requests | −0.2 ms (expected 0) |
 
-Still to do: run on the DGX Spark and a Mac from the README alone, open the page from a phone over HTTPS, and a 10-minute stability run on the LAN.
+Mac (Apple Silicon, Python 3.11, mamba env), 2026-12-04: Python tests 12 passed, including live Tiled.
+
+Still to do: run on the DGX Spark from the README alone, run the toy page on the Mac, open the page from a phone over HTTPS, and a 10-minute stability run on the LAN.
 
 ## Open questions
 
