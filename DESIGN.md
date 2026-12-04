@@ -244,11 +244,17 @@ First target is a single DGX Spark (Linux aarch64): the GLOSSY API, a Tiled serv
 
 ## 16. Phased plan
 
-1. **MVP:** push-to-talk, transcription with word times, event log in Tiled, clock alignment, time-based linking, and the two-image COCO test run.
-2. **Ontology and extraction:** registered configurations, rule and LiteLLM extraction, command loop.
-3. **Application contract:** specification, JSON Schemas and conformance suite; one partner application at level 2.
-4. **Annotation sessions:** segmentation walk-throughs on petiole micro-CT, export with filters, first grounded dataset.
-5. **Logbook client:** beamline discussion page, sample aliases, RO-Crate filing.
+The implementation plan lives in [docs/phases/](docs/phases/README.md), one document per phase, each ending with a toy application and acceptance criteria:
+
+0. Foundations: service, Tiled store, sessions, clock sync.
+1. Push-to-talk and transcription.
+2. Events and time linking.
+3. Ontology and extraction.
+4. Coordinate model and data items.
+5. MVP two-image COCO test.
+6. Application contract and conformance.
+7. 3D and petiole micro-CT.
+8. Logbook client.
 
 ## 17. Prior work
 
