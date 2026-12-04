@@ -1,6 +1,6 @@
 # Phase 0 — Foundations
 
-**Status:** planned
+**Status:** in progress: built and tested in the cloud workspace on 2026-12-04; Spark, Mac and phone checks outstanding
 **Builds on:** nothing
 **Design sections:** §3, §4 (Session), §6 (clock alignment), §10, §13
 
@@ -19,19 +19,22 @@ In:
 - Bearer-token stub authentication.
 - Clock offset estimation in the browser (ping exchange, median of N round trips).
 - CI: lint, type check, unit tests.
+- Mocks: server clock faults (offset, drift, jitter, response delay) switchable live in mock mode; browser clock skew and flaky network; scripted speech with known word timings and synthetic audio; a fake microphone stream.
 
-Out: audio, events, ontologies.
+Out: audio upload, events, ontologies.
 
 ## Work items
 
-- [ ] Package skeleton, `pyproject.toml`, pre-commit, CI workflow.
-- [ ] Tiled config and a `store` module that creates a session container with metadata.
-- [ ] FastAPI app, settings, HTTPS dev certificates, token stub.
-- [ ] Session endpoints writing to Tiled.
-- [ ] Clock endpoint returning server time in UTC ms.
-- [ ] `clients/js/clock.js`: offset estimation every few minutes.
-- [ ] Toy application.
-- [ ] Setup notes for Spark and Mac in the README.
+- [x] Package skeleton, `pyproject.toml`, pre-commit, CI workflow.
+- [x] Tiled config and a `store` module that creates a session container with metadata (plus an in-memory store with the same interface).
+- [x] FastAPI app, settings, HTTPS dev certificates (`glossy dev-cert`, or mkcert), token stub.
+- [x] Session endpoints writing to Tiled.
+- [x] Clock endpoint returning NTP-style timestamps in UTC ms.
+- [x] `clients/js/clock.js`: offset estimation every few minutes.
+- [x] Mocks: `glossy.clock.MockClock`, `PUT /mock/clock`, `clients/js/mock.js`, `glossy.mock.scripted_utterance`.
+- [x] Toy application.
+- [x] Headless browser test of the toy (`scripts/e2e_phase0.py`).
+- [x] Setup notes for Spark and Mac in the README.
 
 ## Deliverable
 
@@ -58,6 +61,24 @@ Out: audio, events, ontologies.
 | Phone reaches the page over HTTPS with microphone permission prompt available | yes |
 | CI green | yes |
 
+## Results so far
+
+Cloud workspace (x86_64, no GPU), Tiled 0.2.23, headless Chrome, 2026-12-04:
+
+| Check | Result |
+| --- | --- |
+| Python tests (memory store and live Tiled) | 12 passed |
+| JS tests (estimator, mocks) | 6 passed |
+| Session container in Tiled with metadata and spec | yes |
+| HTTPS with dev certificate | yes |
+| Estimated offset, no faults | 0.3 ms |
+| Server clock +500 ms | 500.4 ms estimated |
+| Browser clock −300 ms on top | 800.3 ms (expected 800) |
+| 80 ms extra uplink delay | 840.6 ms (expected 840: half the asymmetry) |
+| Server jitter 5 ms and 20 % failed requests | −0.2 ms (expected 0) |
+
+Still to do: run on the DGX Spark and a Mac from the README alone, open the page from a phone over HTTPS, and a 10-minute stability run on the LAN.
+
 ## Open questions
 
 - Postgres or SQLite behind Tiled for development.
@@ -67,3 +88,6 @@ Out: audio, events, ontologies.
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-04 | Mocks added to scope: clock faults, network faults, scripted speech, fake microphone | Test time and speech handling without a person or a misbehaving network |
+| 2026-12-04 | Clock endpoint returns t0, t1, t2 (NTP style) rather than one timestamp | Lets the client separate offset from round-trip delay |
+| 2026-12-04 | Tiled API keys must be alphanumeric | Tiled rejects other characters at startup |

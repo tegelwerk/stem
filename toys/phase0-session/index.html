@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLOSSY · Phase 0 · Session page</title>
+<style>
+  :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; font-family: system-ui, sans-serif; color: var(--ink); }
+  body { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 24px 0 8px; }
+  .sub { color: var(--quiet); font-size: 13px; margin-bottom: 16px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; padding: 12px 16px; margin: 0 0 12px; }
+  legend { font-size: 13px; color: var(--quiet); padding: 0 6px; }
+  label { font-size: 13px; margin-right: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  input { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; }
+  input[type=number] { width: 80px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+  button.secondary { background: white; color: var(--accent); }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px; }
+  .stat .k { font-size: 12px; color: var(--quiet); } .stat .v { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+  pre { background: #f6f5f1; padding: 8px; border-radius: 6px; font-size: 12px; overflow-x: auto; }
+  svg text { font-size: 11px; fill: var(--quiet); }
+  #log { font-size: 12px; color: var(--quiet); max-height: 120px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<h1>GLOSSY · Phase 0 · Session page</h1>
+<div class="sub">Opens a session, keeps this browser's clock aligned with the server, and lets you break the clock on purpose.</div>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label>Server <input id="base" size="32"></label>
+  <label>Token <input id="token" value="dev" size="8"></label>
+  <label>Session name <input id="name" value="phase0 test" size="14"></label>
+  <button id="open">Open session</button>
+</fieldset>
+
+<div class="grid">
+  <div class="stat"><div class="k">Secure context (mic allowed)</div><div class="v" id="secure">–</div></div>
+  <div class="stat"><div class="k">Offset, server − local (ms)</div><div class="v" id="offset">–</div></div>
+  <div class="stat"><div class="k">Round trip (ms)</div><div class="v" id="rtt">–</div></div>
+  <div class="stat"><div class="k">Offset spread since last change (ms)</div><div class="v" id="spread">–</div></div>
+</div>
+
+<h2>Session</h2>
+<pre id="session">No session yet.</pre>
+
+<h2>Offset and round trip over time</h2>
+<svg id="plot" viewBox="0 0 900 220" width="100%" role="img" aria-label="Clock offset and round trip over time"></svg>
+<div style="font-size:12px;color:var(--quiet)"><span style="color:var(--accent)">■</span> offset, server − browser &nbsp; <span style="color:#a3a29b">■</span> round trip</div>
+
+<fieldset style="margin-top:16px">
+  <legend>Mock time faults</legend>
+  <div style="font-size:12px;color:var(--quiet);margin-bottom:8px">Server faults need <code>glossy serve --mock</code>. Browser faults apply to this page only.</div>
+  <div style="margin-bottom:8px"><b style="font-size:13px">Server clock</b>
+    <label>offset ms <input type="number" id="s_off" value="0"></label>
+    <label>drift ppm <input type="number" id="s_drift" value="0"></label>
+    <label>jitter ms <input type="number" id="s_jit" value="0"></label>
+    <label>delay ms <input type="number" id="s_del" value="0"></label>
+    <button class="secondary" id="applyServer">Apply</button>
+    <span id="serverMock" style="font-size:12px"></span>
+  </div>
+  <div><b style="font-size:13px">Browser</b>
+    <label>clock offset ms <input type="number" id="c_off" value="0"></label>
+    <label>drift ppm <input type="number" id="c_drift" value="0"></label>
+    <label>uplink ms <input type="number" id="c_up" value="0"></label>
+    <label>downlink ms <input type="number" id="c_down" value="0"></label>
+    <label>net jitter ms <input type="number" id="c_jit" value="0"></label>
+    <label>fail rate <input type="number" id="c_fail" value="0" step="0.05" min="0" max="1"></label>
+    <button class="secondary" id="applyClient">Apply</button>
+  </div>
+  <div style="margin-top:8px"><label>Measure every <input type="number" id="every" value="5"> s</label><button class="secondary" id="measureNow">Measure now</button></div>
+</fieldset>
+
+<fieldset>
+  <legend>Microphone check</legend>
+  <button class="secondary" id="mic">Ask for microphone</button>
+  <button class="secondary" id="mockmic">Play mock microphone</button>
+  <span id="micState" style="font-size:13px"></span>
+</fieldset>
+
+<div id="log"></div>
+
+<script type="module">
+import { ClockSync, localNow } from "../../clients/js/clock.js";
+import { skewedNow, flakyFetch, mockMicrophone } from "../../clients/js/mock.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`); };
+$("base").value = location.origin;
+$("secure").textContent = window.isSecureContext ? "yes" : "no";
+$("secure").className = "v " + (window.isSecureContext ? "ok" : "bad");
+
+let sync = null, session = null, clientFaults = { offsetMs: 0 }, spreadFrom = 0;
+
+function makeSync() {
+  sync?.stop();
+  const now = skewedNow({ offsetMs: +$("c_off").value, driftPpm: +$("c_drift").value });
+  const fetch = flakyFetch({ upMs: +$("c_up").value, downMs: +$("c_down").value, jitterMs: +$("c_jit").value, failRate: +$("c_fail").value });
+  clientFaults = { offsetMs: +$("c_off").value };
+  sync = new ClockSync({ baseUrl: $("base").value, sessionId: session.session_id, token: $("token").value,
+                         samples: 8, intervalMs: 1000 * +$("every").value, now, fetch });
+  spreadFrom = points.length;
+  sync.onUpdate((e) => { render(e); });
+  sync.start();
+}
+
+const points = [];
+function render(e) {
+  points.push({ at: localNow(), offset: e.offset, rtt: e.rtt });
+  $("offset").textContent = e.offset.toFixed(1);
+  $("rtt").textContent = e.rtt.toFixed(1);
+  const recent = points.slice(Math.max(spreadFrom, points.length - 600)).map((p) => p.offset);
+  const spread = Math.max(...recent) - Math.min(...recent);
+  $("spread").textContent = spread.toFixed(1);
+  $("spread").className = "v " + (spread < 10 ? "ok" : "bad");
+  draw();
+}
+
+function draw() {
+  const svg = $("plot"), W = 900, H = 220, L = 50, R = 12, T = 12, B = 28;
+  const pts = points.slice(-120);
+  if (!pts.length) return;
+  const t0 = pts[0].at, t1 = Math.max(pts[pts.length - 1].at, t0 + 1);
+  const vals = pts.flatMap((p) => [p.offset, p.rtt]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (hi - lo < 10) { const m = (hi + lo) / 2; lo = m - 5; hi = m + 5; }
+  const X = (t) => L + (t - t0) / (t1 - t0) * (W - L - R);
+  const Y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+  const line = (k) => pts.map((p, i) => `${i ? "L" : "M"}${X(p.at).toFixed(1)} ${Y(p[k]).toFixed(1)}`).join("");
+  const ticks = [lo, (lo + hi) / 2, hi];
+  svg.innerHTML =
+    ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ecebe6"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(0)}</text>`).join("") +
+    `<text x="${L}" y="${H - 8}">${0} s</text><text x="${W - R}" y="${H - 8}" text-anchor="end">${((t1 - t0) / 1000).toFixed(0)} s</text>` +
+    `<path d="${line("rtt")}" fill="none" stroke="#a3a29b" stroke-width="1.25"/>` +
+    `<path d="${line("offset")}" fill="none" stroke="#2f6fde" stroke-width="2"/>`;
+}
+
+$("open").onclick = async () => {
+  const r = await fetch(`${$("base").value}/sessions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${$("token").value}` },
+    body: JSON.stringify({ name: $("name").value, metadata: { toy: "phase0-session", userAgent: navigator.userAgent } }),
+  });
+  if (!r.ok) { log(`open failed: ${r.status} ${await r.text()}`); return; }
+  session = await r.json();
+  $("session").textContent = JSON.stringify(session, null, 2);
+  log(`session ${session.session_id} opened`);
+  points.length = 0;
+  makeSync();
+  refreshServerMock();
+};
+
+async function refreshServerMock() {
+  const r = await fetch(`${$("base").value}/mock/clock`);
+  if (r.status === 404) { $("serverMock").textContent = "server not in mock mode"; return; }
+  const s = await r.json();
+  $("s_off").value = s.offset_ms; $("s_drift").value = s.drift_ppm; $("s_jit").value = s.jitter_ms; $("s_del").value = s.delay_ms;
+  $("serverMock").textContent = "mock mode on";
+}
+
+$("applyServer").onclick = async () => {
+  const r = await fetch(`${$("base").value}/mock/clock`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${$("token").value}` },
+    body: JSON.stringify({ offset_ms: +$("s_off").value, drift_ppm: +$("s_drift").value, jitter_ms: +$("s_jit").value, delay_ms: +$("s_del").value }),
+  });
+  log(r.ok ? `server clock set: ${await r.text()}` : `server mock failed: ${r.status}`);
+  spreadFrom = points.length;
+  sync?.measure();
+};
+$("applyClient").onclick = () => { if (session) { makeSync(); log("browser faults applied"); } };
+$("measureNow").onclick = () => sync?.measure();
+
+$("mic").onclick = async () => {
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    $("micState").textContent = "microphone granted"; $("micState").className = "ok";
+  } catch (e) { $("micState").textContent = `microphone not available: ${e.name}`; $("micState").className = "bad"; }
+};
+$("mockmic").onclick = () => {
+  const m = mockMicrophone("this is a cat and that one is a dog");
+  const audio = new Audio(); audio.srcObject = m.stream; audio.play();
+  m.start();
+  $("micState").textContent = `mock microphone: ${m.script.words.length} words, ${(m.script.durationMs / 1000).toFixed(1)} s`;
+  setTimeout(() => m.stop(), m.script.durationMs + 300);
+};
+
+// Expose for scripted tests.
+window.glossyToy = { get sync() { return sync; }, get session() { return session; }, points };
+</script>
+</body>
+</html>

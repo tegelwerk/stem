@@ -1,0 +1,91 @@
+# GLOSSY
+
+**G**rounded **L**anguage, **O**ntology and **S**peech for **S**cientific imager**Y**
+
+Push-to-talk annotation for scientific images: an expert points and speaks, and GLOSSY links each word to the data item being pointed at, against a preloaded ontology. See [DESIGN.md](DESIGN.md) and the [phase plan](docs/phases/README.md).
+
+**Status:** Phase 0 (foundations): service skeleton, Tiled store, sessions, clock sync, mocks.
+
+## Setup
+
+Python 3.11 or newer. Use a plain venv (mamba is not needed and is unreliable on the DGX Spark).
+
+```bash
+git clone https://github.com/phzwart/glossy && cd glossy
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+The same commands work on the DGX Spark (Linux aarch64) and on a Mac (Apple Silicon). Phase 0 has no GPU or compiled dependencies.
+
+## Run
+
+Start a writable Tiled server (a temporary one for development):
+
+```bash
+tiled serve catalog --temp --api-key secret --port 8001
+```
+
+For a persistent store, initialise a catalog once and give Tiled a data directory:
+
+```bash
+tiled serve catalog ./glossy-catalog.db --init --write ./glossy-data --api-key secret --port 8001
+```
+
+Start GLOSSY:
+
+```bash
+export GLOSSY_TILED_URI=http://127.0.0.1:8001 GLOSSY_TILED_API_KEY=secret
+glossy serve --port 8443
+```
+
+Without Tiled, `glossy serve --memory` keeps sessions in memory.
+
+Open the Phase 0 toy at <http://127.0.0.1:8443/toys/phase0-session/>.
+
+### HTTPS, needed for phones and the microphone
+
+Browsers only allow microphone access on `https://` or `localhost`. To reach the service from a phone or another computer:
+
+```bash
+# preferred: mkcert, then install its root CA on the phone
+mkcert -install && mkcert -cert-file certs/cert.pem -key-file certs/key.pem localhost 127.0.0.1 <spark-hostname> <spark-ip>
+# fallback: self-signed (the browser warns once)
+glossy dev-cert --name <spark-hostname> --ip <spark-ip>
+
+glossy serve --host 0.0.0.0 --port 8443 --cert certs/cert.pem --key certs/key.pem
+```
+
+Then open `https://<spark-hostname>:8443/toys/phase0-session/`.
+
+## Mocks
+
+Everything time- and speech-dependent can be faked, so tests do not need a person, a microphone or a well-behaved network.
+
+| What | Where | How |
+| --- | --- | --- |
+| Server clock offset, drift, jitter, response delay | `glossy.clock.MockClock` | `glossy serve --mock --mock-clock "offset_ms=250,drift_ppm=100,jitter_ms=5,delay_ms=20"`; change live with `PUT /mock/clock` |
+| Browser clock offset and drift | `clients/js/mock.js` `skewedNow` | pass as `now` to `ClockSync` |
+| Network delay (asymmetric), jitter, failures | `clients/js/mock.js` `flakyFetch` | pass as `fetch` to `ClockSync` |
+| Scripted speech with known word timings, plus audio | `glossy.mock.scripted_utterance` | `.to_wav_bytes()`, `.script_json()` |
+| Fake microphone | `clients/js/mock.js` `mockMicrophone` | a `MediaStream` playing one tone per scripted word |
+
+The Phase 0 toy page exposes the clock faults as controls. With `--mock`, set a server offset of 500 ms and watch the estimated offset follow it; add 80 ms of uplink delay and see the estimate shift by half the asymmetry.
+
+## Test
+
+```bash
+pytest                                   # starts a temporary Tiled server for the store tests
+node --test clients/js/test/*.test.mjs   # clock estimator and mocks
+ruff check . && mypy src
+```
+
+## Layout
+
+```
+src/glossy/        service: api/, store.py (Tiled), clock.py, mock/, cli.py
+clients/js/        browser helpers used by the toys: clock.js, mock.js
+toys/              one throwaway partner application per phase
+docs/phases/       implementation plan, one document per phase
+tests/
+```

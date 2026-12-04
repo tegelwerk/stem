@@ -28,6 +28,7 @@ Out: events, ontology prompt (a fixed prompt string is allowed), extraction.
 - [ ] Queue (Redis or an in-process queue for development) and worker process.
 - [ ] Spark backend: check CTranslate2 CUDA aarch64 build; fall back to PyTorch Whisper in an NGC container. Record the choice in Amendments.
 - [ ] Mac backend.
+- [ ] Mock transcriber backend that returns the script sent with mock audio (`glossy.mock.scripted_utterance`), for exact end-to-end tests without Whisper.
 - [ ] WebSocket stream.
 - [ ] JS recorder, key binding, offline queue.
 - [ ] Toy application.

@@ -1,0 +1,101 @@
+"""Command line: ``glossy serve`` and ``glossy dev-cert``."""
+
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+
+def _serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from glossy.api.app import create_app
+    from glossy.config import Settings
+    from glossy.store import MemoryStore
+
+    overrides: dict[str, object] = {}
+    if args.mock:
+        overrides["mock"] = True
+    if args.mock_clock:
+        overrides["mock_clock"] = args.mock_clock
+    settings = Settings(**overrides)  # type: ignore[arg-type]
+    store = MemoryStore() if args.memory else None
+    app = create_app(settings, store=store)
+    uvicorn.run(
+        app,
+        host=args.host,
+        port=args.port,
+        ssl_certfile=args.cert,
+        ssl_keyfile=args.key,
+        log_level=args.log_level,
+    )
+    return 0
+
+
+def _dev_cert(args: argparse.Namespace) -> int:
+    """Self-signed certificate for local HTTPS (browsers need it for the microphone).
+
+    mkcert gives certificates your devices trust without warnings and is preferred
+    when available; this command is a fallback using openssl.
+    """
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    names = {"localhost", socket.gethostname(), *args.name}
+    ips = {"127.0.0.1", *args.ip}
+    san = ",".join([f"DNS:{n}" for n in sorted(names)] + [f"IP:{i}" for i in sorted(ips)])
+    for ip in ips:
+        ipaddress.ip_address(ip)
+    cmd = [
+        "openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "365",
+        "-keyout",
+        str(out / "key.pem"),
+        "-out",
+        str(out / "cert.pem"),
+        "-subj",
+        "/CN=glossy-dev",
+        "-addext",
+        f"subjectAltName={san}",
+    ]
+    subprocess.run(cmd, check=True, capture_output=True)
+    print(f"wrote {out / 'cert.pem'} and {out / 'key.pem'} for {san}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="glossy")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("serve", help="run the GLOSSY API")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8443)
+    s.add_argument("--cert", help="TLS certificate (PEM)")
+    s.add_argument("--key", help="TLS private key (PEM)")
+    s.add_argument("--memory", action="store_true", help="in-memory store instead of Tiled")
+    s.add_argument("--mock", action="store_true", help="enable mock clock and /mock endpoints")
+    s.add_argument("--mock-clock", help="e.g. offset_ms=250,drift_ppm=100,jitter_ms=5")
+    s.add_argument("--log-level", default="info")
+    s.set_defaults(func=_serve)
+
+    c = sub.add_parser("dev-cert", help="make a self-signed certificate for local HTTPS")
+    c.add_argument("--out", default="certs")
+    c.add_argument("--name", action="append", default=[], help="extra DNS name")
+    c.add_argument("--ip", action="append", default=[], help="extra IP address")
+    c.set_defaults(func=_dev_cert)
+
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
