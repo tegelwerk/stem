@@ -5,7 +5,7 @@ Each phase ends with a deliverable that runs in a small toy application and a te
 | Phase | Document | Deliverable | Toy application |
 | --- | --- | --- | --- |
 | 0 ✓ | [Foundations](PHASE-0-foundations.md) | Service skeleton, Tiled store, sessions, clock sync | Session page |
-| 1 | [Push-to-talk and transcription](PHASE-1-transcription.md) | Utterance upload, Whisper worker, word timings | Talk box |
+| 1 ✓ | [Push-to-talk and transcription](PHASE-1-transcription.md) | Utterance upload, Whisper worker, word timings | Talk box |
 | 2 | [Events and time linking](PHASE-2-events-linking.md) | Event log, pointer traces, word-to-event links | Click-and-say canvas |
 | 3 | [Ontology and extraction](PHASE-3-ontology-extraction.md) | Ontology registry, rule and LiteLLM extraction, commands | Shape labeller |
 | 4 | [Coordinate model and data items](PHASE-4-coordinates.md) | Layer declaration, world coordinates, item resolution in Tiled | Zoomable COCO image |

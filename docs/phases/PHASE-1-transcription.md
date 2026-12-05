@@ -1,6 +1,6 @@
 # Phase 1 — Push-to-talk and transcription
 
-**Status:** in progress: built and tested with mocks on 2026-12-04; Whisper criteria to be measured on the Mac and the Spark with `scripts/bench_phase1.py`
+**Status:** done (accepted 2026-12-04 on the Mac with mlx-whisper; Spark run with faster-whisper deferred)
 **Builds on:** Phase 0
 **Design sections:** §4 (Utterance, Transcript), §6 (push-to-talk, offline safety), §9 step 1, §10, §13
 
@@ -92,7 +92,21 @@ The timing failure is systematic: Whisper's word starts absorb the silence befor
 - Per-machine calibration (`glossy calibrate`): live clips through the running server, grid search over the onset detector and a constant offset, two-fold held-out check, defaults kept unless the fit is clearly better. Profiles are stored per transcriber in `~/.glossy/calibration.json` and loaded at startup.
 - Model warm-up at startup, so the first clip does not wait for the model to load.
 
-Next run on the Mac: `glossy bench`, `glossy calibrate`, restart, `glossy bench`.
+Mac re-run after the fixes, same day:
+
+| Criterion | Before fixes | Default refinement | Calibrated | Target |
+| --- | --- | --- | --- | --- |
+| Word error rate, general phrases | 1.3 % | 0.0 % | | < 10 % |
+| Word error rate, scientific phrases | 2.8 % | 2.8 % ("phloem" heard as "Flo-Am") | | reported |
+| Upload to transcript, median, 4 to 6.5 s clips | 836 ms | 801 ms (Whisper 628 ms) | | < 2000 ms |
+| First clip after start | 32.9 s | 914 ms (warm-up) | | |
+| Word starts within 150 ms | 7.8 % | 94.4 % | 97.6 % (96.8 % held out) | >= 90 % |
+| Word start error, median | 320 ms | 10 ms | 10 ms | |
+| Whisper alone, median signed error | | −370 ms (early) | | |
+
+Calibrated profile for mlx-whisper large-v3-turbo on the Mac: rel 0.18, min_run_frames 3, lookahead_ms 0, gap_ms 40, offset_ms −20.
+
+All Phase 1 criteria pass. The one recognition error left (phloem) is the case the ontology-built prompt in Phase 3 addresses.
 
 ## Open questions
 
@@ -113,3 +127,4 @@ Next run on the Mac: `glossy bench`, `glossy calibrate`, restart, `glossy bench`
 | 2026-12-04 | Per-machine calibration profiles (`glossy calibrate`), loaded at startup per transcriber and model | Timing behaviour differs by transcriber, model and machine |
 | 2026-12-04 | Benchmark timing clips use two pause lengths (150 and 600 ms) and report signed error | Pointing pauses vary; the sign tells early from late |
 | 2026-12-04 | Model warm-up at startup | First clip took 33 s on the Mac while the model loaded |
+| 2026-12-04 | Phase accepted on the Mac; Spark (faster-whisper, espeak-ng) deferred | Mac results meet every criterion |

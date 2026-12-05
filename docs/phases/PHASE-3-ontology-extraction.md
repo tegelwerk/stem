@@ -59,6 +59,10 @@ Spoken labels and commands become structured, versioned records tied to targets;
 | Reprocessing adds a new version, old one intact | yes |
 | Soft-matching model switchable in LiteLLM config without code change | yes |
 
+## Inputs from earlier phases
+
+- Phase 1 on the Mac: "phloem" was transcribed as "Flo-Am" in every run; the ontology-built prompt should fix domain terms like this, and the test protocol should include them.
+
 ## Open questions
 
 - Which local model behind LiteLLM is good enough for soft matching.

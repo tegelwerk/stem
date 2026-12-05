@@ -4,7 +4,7 @@
 
 Push-to-talk annotation for scientific images: an expert points and speaks, and GLOSSY links each word to the data item being pointed at, against a preloaded ontology. See [DESIGN.md](DESIGN.md) and the [phase plan](docs/phases/README.md).
 
-**Status:** Phase 0 done. Phase 1 (push-to-talk and transcription) built and tested with mocks; Whisper benchmarks pending on the Mac and the Spark.
+**Status:** Phases 0 and 1 done (accepted on a Mac with mlx-whisper). Next: Phase 2, events and time linking.
 
 ## Setup
 
