@@ -79,6 +79,25 @@ Clicks survive up to about 1 s of clock error (the window is 1.5 s before to 0.8
 
 The scripted pointer is tidier than a person (arrives 350 ms before each word, clicks within −150 to +250 ms), so these are upper bounds. Acceptance rests on the guided test: the page prompts a sentence and which numbered shapes to click or rest on, and scores the links against the prompt.
 
+### First guided run (Peter, Mac, Edge, mlx-whisper), 2026-12-04
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Linked by click | 13/15 (87 %) | 95 % |
+| Linked by resting the pointer | 10/15 (67 %) | 80 % |
+| Two-target utterances fully right | 7/10 (70 %) | 85 % |
+
+Reported by the tester: some misses were user slips, and on rest prompts the pointer wobbled over the shape rather than resting. Two system faults found from this run:
+
+1. **Rest detection was a speed test** (under 120 px/s for 150 ms). A hand hovering over a shape jitters faster than that. Replaced by a dispersion test as used for eye-tracking fixations (pointer within 40 px for 150 ms, however it jitters) plus a hover test (on one item for 300 ms while wandering on it; a straight pass across an item does not count).
+2. **Clicks made for the previous utterance could be linked** when they fell inside the 1.5 s window before the next utterance's word. Grounding now ignores events and pointer samples from before the previous utterance ended.
+
+Added `glossy diagnose`: every prompted utterance carries its expected answer; for each miss the command reports the cause, sorted into user slips (clicked another shape, clicked on a rest prompt, never reached the shape, said a different sentence) and system misses (outside the time window, never settled, transcript missing or adding a deictic, matching error), and scores both as measured and with user slips set aside.
+
+Scripted pointer made human-like (arrives 150 to 800 ms before the word, clicks from 400 ms before to 500 ms after, jitters up to 18 px while hovering). Result with both fixes, 40 utterances: clicks 30/30, rests 30/30, two-target 20/20 (before the fixes, the wobbling pointer gave rests 28/30 and exposed the reused-click fault).
+
+Next: repeat the guided run on the Mac and run `glossy diagnose`.
+
 ## Open questions
 
 - Best default window and dwell thresholds; tune here and record values.
@@ -92,3 +111,6 @@ The scripted pointer is tidier than a person (arrives 350 ms before each word, c
 | 2026-12-04 | Pointer sampled on a timer, not only on pointermove | A resting pointer fires no DOM events, and resting is what pointing looks like |
 | 2026-12-04 | Clock-error test uses a separate pointer device with its own clock, synced or not, instead of a 200 ms server offset | A shared clock offset cancels out; only separate devices expose clock error |
 | 2026-12-04 | Acceptance measured with a guided human run; scripted runs are an upper bound | The scripted pointer is more regular than a person |
+| 2026-12-04 | Rest detection: dispersion (fixation) and hover tests replace the speed threshold | First guided run: a hovering hand wobbles faster than 120 px/s |
+| 2026-12-04 | Grounding ignores events and trace from before the previous utterance ended | A late click for one sentence was linked to the next sentence |
+| 2026-12-04 | Prompts carry their expected answer; `glossy diagnose` separates user slips from system misses | A score alone does not say what to fix |

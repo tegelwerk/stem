@@ -13,7 +13,7 @@ import { localNow } from "./clock.js";
 
 // Bumped on every change to the browser clients; pages show it so a stale
 // cached script is easy to spot.
-export const CLIENT_VERSION = "2026-12-04.4";
+export const CLIENT_VERSION = "2026-12-04.5";
 
 const PREFERRED = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 

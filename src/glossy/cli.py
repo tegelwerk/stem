@@ -125,6 +125,17 @@ def _calibrate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _diagnose(args: argparse.Namespace) -> int:
+    import json
+
+    from glossy.diagnose import diagnose_session
+
+    res = diagnose_session(args.base, args.token, args.session)
+    if args.json:
+        Path(args.json).write_text(json.dumps(res, indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="glossy")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -168,6 +179,13 @@ def main(argv: list[str] | None = None) -> int:
             b.add_argument("--out", help="calibration file (default ~/.glossy/calibration.json)")
             b.add_argument("--dry-run", action="store_true", help="report, do not save")
         b.set_defaults(func=fn)
+
+    d = sub.add_parser("diagnose", help="explain grounding misses in a guided or scripted test")
+    d.add_argument("--base", default="http://127.0.0.1:8443")
+    d.add_argument("--token", default="dev")
+    d.add_argument("--session", default="latest", help="session id (default: the newest)")
+    d.add_argument("--json", help="also write findings to this file")
+    d.set_defaults(func=_diagnose)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

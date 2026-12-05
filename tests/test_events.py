@@ -186,3 +186,35 @@ def test_events_traces_links_in_tiled(tiled_server) -> None:
     assert [e["event_id"] for e in evs_back] == ["a", "b"]  # duplicate id ignored
     assert len(again.get_trace(sid, "t1")) == 5
     assert again.get_links(sid, "t1")[0]["links"][1]["item"] == "s2"
+
+
+def test_click_for_previous_utterance_is_not_reused() -> None:
+    """A late click for one sentence must not be linked to the next sentence's 'this'."""
+    u1 = scripted_utterance("this one")
+    u2 = scripted_utterance("this one", lead_ms=300)
+    with client() as c:
+        sid = session(c)
+        # first utterance: click at its word
+        upload(c, sid, "a1", u1, events=[click("k1", word_t(u1, 0), "s1")])
+        assert links_for(c, sid, "a1")[0]["item"] == "s1"
+        # second utterance starts right after; its "this" falls 1.2 s after the first click
+        gap = u1.duration_ms + 200
+        meta_shift = T0 + gap
+        u2_meta = {
+            "client_id": "test",
+            "mime": "audio/wav",
+            "press_start_local_ms": meta_shift,
+            "press_end_local_ms": meta_shift + u2.duration_ms,
+            "audio_start_local_ms": meta_shift,
+            "clock_offset_ms": 0.0,
+            "context": {"mock_script": u2.script_json()},
+        }
+        r = c.put(
+            f"/sessions/{sid}/utterances/a2",
+            files={"audio": ("u.wav", u2.to_wav_bytes(), "audio/wav")},
+            data={"meta": json.dumps(u2_meta)},
+            headers=AUTH,
+        )
+        assert r.status_code == 201
+        (link,) = links_for(c, sid, "a2")
+        assert link["item"] is None and link["method"] == "none"

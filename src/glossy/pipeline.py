@@ -30,6 +30,22 @@ def _refine(audio: bytes, mime: str | None, words: list[dict[str, Any]], params:
     return refine_words(words, pcm, **params)
 
 
+def previous_end(store: Store, sid: str, uid: str) -> float | None:
+    """End of the latest earlier utterance in the session (server time), if any."""
+    me = store.get_utterance(sid, uid)
+    start = me.get("press_start_ms")
+    if start is None:
+        return None
+    ends = [
+        u["press_end_ms"]
+        for u in store.list_utterances(sid)
+        if u["utterance_id"] != uid
+        and u.get("press_end_ms") is not None
+        and u["press_end_ms"] <= start
+    ]
+    return max(ends) if ends else None
+
+
 class Hub:
     """Fan-out of JSON messages to the WebSocket clients of each session."""
 
@@ -225,17 +241,25 @@ class Pipeline:
                 raise LookupError(f"utterance {uid} has no transcript yet")
             transcript = trs[-1]
         words = transcript.get("words") or []
+        # Nothing from before the previous utterance ended may be used: a click
+        # made for the last sentence must not be claimed by this one.
+        floor = await asyncio.to_thread(previous_end, self.store, sid, uid)
         if words and words[0].get("start_server_ms") is not None:
             t0 = min(w["start_server_ms"] for w in words) - DEFAULTS["before_ms"]
             t1 = max(w["end_server_ms"] for w in words) + DEFAULTS["after_ms"]
+            if floor is not None:
+                t0 = max(t0, floor)
             events = await asyncio.to_thread(self.store.list_events, sid, t0, t1)
         else:
             events = []
         trace = await asyncio.to_thread(self.store.get_trace, sid, uid)
+        if floor is not None:
+            trace = [x for x in trace if x["t_ms"] >= floor]
         links = ground(words, events, trace, self.grounding_params)
         record = links_record(links, self.grounding_params)
         record.update(
             {
+                "not_before_ms": floor,
                 "utterance_id": uid,
                 "transcript_version": transcript.get("version"),
                 "n_events": len(events),

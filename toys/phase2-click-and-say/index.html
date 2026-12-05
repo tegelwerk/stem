@@ -150,11 +150,16 @@ function src() { return document.querySelector("input[name=src]:checked").value;
 function pressContext() {
   ptrPressStart = logger.now();
   if (guided && !pendingTruth) pendingTruth = guided.steps[guided.i];
-  if (src() !== "mock" && !scripted) return {};
+  // The expected answer travels with the utterance, so `glossy diagnose` can
+  // explain each miss from the server's records.
+  const prompt = pendingTruth
+    ? { prompt: { text: pendingTruth.text, mode: pendingTruth.mode, targets: pendingTruth.targets, kind: scripted ? "scripted" : "guided" } }
+    : {};
+  if (src() !== "mock" && !scripted) return prompt;
   const text = scripted && pendingTruth ? pendingTruth.text : $("mockLine").value;
   mock = mockMicrophone(text);
   ptt.stream = mock.stream;
-  return { mock_script: JSON.stringify({ text, words: mock.script.words, mock: true }) };
+  return { ...prompt, mock_script: JSON.stringify({ text, words: mock.script.words, mock: true }) };
 }
 
 ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
@@ -306,7 +311,10 @@ export function makeScenario(n, seed = 1) {
     const two = Math.floor(i / 2) % 2 === 1;
     const text = (two ? TWO : ONE)[Math.floor(r() * (two ? TWO.length : ONE.length))];
     const picks = [...SHAPES].sort(() => r() - 0.5).slice(0, two ? 2 : 1);
-    steps.push({ text, mode, targets: picks.map((s) => ({ item: s.id, mode })), clickJitter: picks.map(() => -150 + 400 * r()) });
+    // Human-like timing: arrive 150-800 ms before the word, click from 400 ms
+    // before to 500 ms after it, and wobble while hovering.
+    steps.push({ text, mode, targets: picks.map((s) => ({ item: s.id, mode })),
+      clickJitter: picks.map(() => -400 + 900 * r()), arriveMs: picks.map(() => 150 + 650 * r()), seed: Math.floor(r() * 1e9) });
   }
   return steps;
 }
@@ -340,16 +348,24 @@ async function runStep(step) {
     const [w] = deictics[k];
     const s = SHAPES.find((x) => x.id === step.targets[k].item);
     const wordAt = micStart + w.start_ms;
-    // arrive 350 ms before the word
-    await sleep(wordAt - 350 - 300 - localNow());
+    const arrive = step.arriveMs ? step.arriveMs[k] : 350;
+    await sleep(wordAt - arrive - 300 - localNow());
     await glide(pos, s, 300);
     pos = { x: s.x, y: s.y };
+    const jit = rng(step.seed + k || 7);
+    const wobbleUntil = async (t) => {
+      // a hand hovering: jitter of up to 18 px around the shape centre, 30 Hz
+      while (localNow() < t) {
+        dispatch("pointermove", s.x + (jit() - 0.5) * 36, s.y + (jit() - 0.5) * 36);
+        await sleep(33);
+      }
+    };
     if (step.mode === "click") {
-      await sleep(wordAt + step.clickJitter[k] - localNow());
+      await wobbleUntil(wordAt + step.clickJitter[k]);
       dispatch("pointerdown", s.x, s.y);
-      await sleep(150);
+      await wobbleUntil(localNow() + 150);
     } else {
-      await sleep(wordAt + (w.end_ms - w.start_ms) + 200 - localNow()); // rest through the word
+      await wobbleUntil(wordAt + (w.end_ms - w.start_ms) + 150 + 250 * jit()); // through the word
     }
     await glide(pos, NEUTRAL, 250);
     pos = { ...NEUTRAL };

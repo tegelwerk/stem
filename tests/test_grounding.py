@@ -67,13 +67,48 @@ def test_pointer_fallback() -> None:
 
 def test_dwells_detected() -> None:
     trace = [
-        {"t_ms": 33.0 * k, "x": 0.0 if k < 10 else 100.0 * k, "y": 0.0, "item": "a"}
+        {"t_ms": 33.0 * k, "x": 0.0 if k < 10 else 100.0 * k, "y": 0.0, "item": None}
         for k in range(20)
     ]
-    (d,) = dwells(trace, 150, 120)
-    assert d["item"] == "a" and d["t1"] - d["t0"] >= 150
+    trace[:10] = [{**t, "item": "a"} for t in trace[:10]]
+    (d,) = dwells(trace)
+    assert d["item"] == "a" and d["t1"] - d["t0"] >= 150 and d["kind"] == "fixation"
 
 
 def test_align_dp() -> None:
     assert _align([(0, 10), (100, 110)], [5, 105, 500], 50, 50) == [0, 1]
     assert _align([(0, 10)], [], 50, 50) == [None]
+
+
+def _wobble(item, t0, n, amp, seed=0):
+    """A hand hovering over a shape: random jitter of +-amp around a point, 30 Hz."""
+    import random
+
+    r = random.Random(seed)
+    out = []
+    for k in range(n):
+        x, y = 300 + r.uniform(-amp, amp), 100 + r.uniform(-amp, amp)
+        out.append({"t_ms": t0 + 33.0 * k, "x": x, "y": y, "item": item})
+    return out
+
+
+def test_wobbling_hover_counts_as_pointing() -> None:
+    """Fast jitter (well above any speed threshold) inside a shape is still pointing."""
+    ws = words(("that", 2000, 2200), ("one", 2200, 2400))
+    trace = [{"t_ms": 1000.0 + 33 * k, "x": 40.0 * k, "y": 100.0, "item": None} for k in range(8)]
+    trace += _wobble("s5", 1300, 30, amp=30)  # about 1 s on s5, jitter up to 30 px each way
+    trace += [
+        {"t_ms": 2300.0 + 33 * k, "x": 300 + 40.0 * k, "y": 100.0, "item": None} for k in range(8)
+    ]
+    (link,) = ground(ws, [], trace)
+    assert link.method == "dwell" and link.item == "s5"
+
+
+def test_passing_over_a_shape_is_not_a_hover() -> None:
+    # Crossing s7 in a straight line for 400 ms on the way to s5.
+    ws = words(("that", 2000, 2200))
+    trace = [{"t_ms": 1000.0 + 33 * k, "x": 10.0 * k, "y": 0.0, "item": "s7"} for k in range(12)]
+    trace += _wobble("s5", 1400, 30, amp=20)
+    (link,) = ground(ws, [], trace)
+    assert link.item == "s5"
+    assert not [d for d in dwells(trace[:12]) if d["kind"] == "hover"]

@@ -9,8 +9,12 @@ For each deictic word ("this", "that", "these", "here", ...):
   1. explicit events are matched in order: "this ... and that" pairs with the
      first and second click. The matching is an order-preserving alignment
      that maximises the number of matches, then minimises total time gap.
-  2. a deictic with no event is linked to the nearest pointer dwell (the
-     pointer resting for at least dwell_ms) around the word.
+  2. a deictic with no event is linked to the nearest pointer dwell around the
+     word. A dwell is either a fixation (the pointer stays within
+     dwell_dispersion for at least dwell_ms, however much it jitters inside it;
+     the dispersion test used for eye-tracking fixations) or a hover (the
+     pointer stays on one item for at least dwell_item_ms while wandering on it,
+     as opposed to crossing it on the way elsewhere).
   3. failing that, to where the pointer was when the word started.
 
 Every link records method, time gap and a confidence; all candidates are kept
@@ -30,8 +34,10 @@ EXPLICIT_TYPES = {"click", "select", "pick", "box", "sphere", "range"}
 DEFAULTS: dict[str, float] = {
     "before_ms": 1500.0,  # an event may come this long before the word starts
     "after_ms": 800.0,  # ... or this long after the word ends
-    "dwell_ms": 150.0,  # pointer resting at least this long counts as pointing
-    "dwell_speed": 120.0,  # below this speed (units/s) the pointer is resting
+    "dwell_ms": 150.0,  # a fixation lasts at least this long ...
+    "dwell_dispersion": 40.0,  # ... within this spread (x range + y range, units)
+    "dwell_item_ms": 300.0,  # a hover stays on one item at least this long ...
+    "dwell_straightness": 0.6,  # ... with net / path length below this (a pass is ~1)
     "dwell_before_ms": 900.0,
     "dwell_after_ms": 600.0,
 }
@@ -115,36 +121,76 @@ def _align(
     return out
 
 
-def dwells(trace: list[dict[str, Any]], dwell_ms: float, speed: float) -> list[dict[str, Any]]:
-    """Spans where the pointer rests: consecutive samples moving slower than speed."""
+def _summary(span: list[dict[str, Any]], kind: str) -> dict[str, Any]:
+    items = [x.get("item") for x in span if x.get("item")]
+    item = max(set(items), key=items.count) if items else None
+    return {
+        "t0": span[0]["t_ms"],
+        "t1": span[-1]["t_ms"],
+        "x": sum(x["x"] for x in span) / len(span),
+        "y": sum(x["y"] for x in span) / len(span),
+        "item": item,
+        "kind": kind,
+    }
+
+
+def _dispersion(span: list[dict[str, Any]]) -> float:
+    xs = [x["x"] for x in span]
+    ys = [x["y"] for x in span]
+    return (max(xs) - min(xs)) + (max(ys) - min(ys))
+
+
+def fixations(
+    trace: list[dict[str, Any]], dwell_ms: float, dispersion: float
+) -> list[dict[str, Any]]:
+    """Dispersion-threshold fixations (I-DT): windows of at least dwell_ms whose
+    points stay within the given spread, grown while they still do."""
     out: list[dict[str, Any]] = []
-    if len(trace) < 2:
-        return out
-    start = 0
-    for k in range(1, len(trace) + 1):
-        moving = True
-        if k < len(trace):
-            a, b = trace[k - 1], trace[k]
-            dt = max(1e-3, (b["t_ms"] - a["t_ms"]) / 1000.0)
-            v = math.hypot(b["x"] - a["x"], b["y"] - a["y"]) / dt
-            moving = v > speed
-        if moving or k == len(trace):
-            span = trace[start:k]
-            if span and span[-1]["t_ms"] - span[0]["t_ms"] >= dwell_ms:
-                items = [s.get("item") or None for s in span]
-                counted = [i for i in items if i]
-                item = max(set(counted), key=counted.count) if counted else None
-                out.append(
-                    {
-                        "t0": span[0]["t_ms"],
-                        "t1": span[-1]["t_ms"],
-                        "x": sum(s["x"] for s in span) / len(span),
-                        "y": sum(s["y"] for s in span) / len(span),
-                        "item": item,
-                    }
-                )
-            start = k
+    n = len(trace)
+    i = 0
+    while i < n:
+        j = i
+        while j < n and trace[j]["t_ms"] - trace[i]["t_ms"] < dwell_ms:
+            j += 1
+        if j >= n:
+            break
+        if _dispersion(trace[i : j + 1]) <= dispersion:
+            while j + 1 < n and _dispersion(trace[i : j + 2]) <= dispersion:
+                j += 1
+            out.append(_summary(trace[i : j + 1], "fixation"))
+            i = j + 1
+        else:
+            i += 1
     return out
+
+
+def hovers(
+    trace: list[dict[str, Any]], item_ms: float, straightness: float
+) -> list[dict[str, Any]]:
+    """Stretches on one item long enough and wandering enough to be pointing, not passing."""
+    out: list[dict[str, Any]] = []
+    run: list[dict[str, Any]] = []
+    for s in [*trace, {"t_ms": math.inf, "x": 0.0, "y": 0.0, "item": None}]:
+        if s.get("item") and run and s.get("item") == run[-1].get("item"):
+            run.append(s)
+            continue
+        if len(run) >= 2 and run[-1]["t_ms"] - run[0]["t_ms"] >= item_ms:
+            path = sum(
+                math.hypot(b["x"] - a["x"], b["y"] - a["y"])
+                for a, b in zip(run, run[1:], strict=False)
+            )
+            net = math.hypot(run[-1]["x"] - run[0]["x"], run[-1]["y"] - run[0]["y"])
+            if path < 1e-6 or net / path < straightness:
+                out.append(_summary(run, "hover"))
+        run = [s] if s.get("item") else []
+    return out
+
+
+def dwells(trace: list[dict[str, Any]], p: dict[str, float] | None = None) -> list[dict[str, Any]]:
+    q = {**DEFAULTS, **(p or {})}
+    found = fixations(trace, q["dwell_ms"], q["dwell_dispersion"])
+    found += hovers(trace, q["dwell_item_ms"], q["dwell_straightness"])
+    return sorted(found, key=lambda d: d["t0"])
 
 
 def _pointer_at(trace: list[dict[str, Any]], t: float) -> dict[str, Any] | None:
@@ -167,7 +213,7 @@ def ground(
     )
     assign = _align(spans, [e["t_ms"] for e in explicit], p["before_ms"], p["after_ms"])
     trace = sorted(trace, key=lambda s: s["t_ms"])
-    rests = dwells(trace, p["dwell_ms"], p["dwell_speed"])
+    rests = dwells(trace, p)
     links: list[Link] = []
     for k, wi in enumerate(idx):
         s, e = spans[k]
@@ -188,7 +234,15 @@ def ground(
                     else (d["t0"] - s if d["t0"] > s else d["t1"] - s)
                 )
                 cands.append(
-                    {"method": "dwell", "item": d["item"], "gap_ms": gap, "x": d["x"], "y": d["y"]}
+                    {
+                        "method": "dwell",
+                        "kind": d["kind"],
+                        "item": d["item"],
+                        "gap_ms": gap,
+                        "duration_ms": d["t1"] - d["t0"],
+                        "x": d["x"],
+                        "y": d["y"],
+                    }
                 )
         j = assign[k]
         if j is not None:
@@ -202,7 +256,8 @@ def ground(
             continue
         dwell_c = [c for c in cands if c["method"] == "dwell"]
         if dwell_c:
-            c = min(dwell_c, key=lambda c: abs(c["gap_ms"]))
+            # Nearest in time; among rests that contain the word, the longest.
+            c = min(dwell_c, key=lambda c: (abs(c["gap_ms"]), -c["duration_ms"]))
             links.append(
                 Link(wi, w["word"], s, e, "dwell", c["item"], c["gap_ms"],
                      round(0.8 * math.exp(-abs(c["gap_ms"]) / 800.0), 3), None, c["x"], c["y"], cands)
