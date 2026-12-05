@@ -142,8 +142,12 @@ export class PushToTalk {
   }
 
   _onKeyDown(e) {
-    if (e.key !== this.key || e.repeat || this._typing(e)) return;
+    if (e.key !== this.key || this._typing(e)) return;
+    // Block the browser's own action (scrolling, pressing a focused button) on
+    // every key event, including the repeats sent while the key is held.
     e.preventDefault();
+    if (e.repeat || this.current) return;
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
     this.start(this._contextFn ? this._contextFn() : {});
   }
 
