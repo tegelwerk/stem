@@ -78,8 +78,10 @@ def test_upload_transcribe_roundtrip() -> None:
         assert tr["text"] == SCRIPT
         assert [w["word"] for w in tr["words"]] == SCRIPT.split()
         for got, exp in zip(tr["words"], u.words, strict=True):
-            assert got["start_ms"] == exp.start_ms
-            assert got["start_server_ms"] == 1_000_250.0 + exp.start_ms
+            assert got["whisper_start_ms"] == exp.start_ms  # as the transcriber reported
+            assert abs(got["start_ms"] - exp.start_ms) <= 10  # refined to 10 ms frames
+            assert got["start_server_ms"] == 1_000_250.0 + got["start_ms"]
+        assert tr["timing"]["method"] == "energy-onset"
         assert tr["backend"] == "mock" and tr["version"] == 1
 
 
@@ -165,7 +167,12 @@ def test_mock_transcriber_faults_and_retranscribe() -> None:
         upload(c, sid, "n1")
         wait_done(c, sid, "n1")
         r = c.put("/mock/transcriber", json={"noise_ms": 40, "drop_rate": 0.3}, headers=AUTH)
-        assert r.json() == {"delay_ms": 0.0, "noise_ms": 40.0, "drop_rate": 0.3}
+        assert r.json() == {
+            "delay_ms": 0.0,
+            "noise_ms": 40.0,
+            "drop_rate": 0.3,
+            "absorb_pauses": 0.0,
+        }
         assert c.post(f"/sessions/{sid}/utterances/n1/transcribe", headers=AUTH).status_code == 202
         time.sleep(0.05)
         body = wait_done(c, sid, "n1")
@@ -205,3 +212,23 @@ def test_utterances_in_tiled(tiled_server) -> None:
     # Read back directly through Tiled.
     again = TiledStore(uri, key, root=store._root_key)
     assert again.get_transcripts(sid, "t1")[0]["words"][0]["word"] == "this"
+
+
+@pytest.mark.parametrize("refine", [True, False])
+def test_swallowed_pauses_are_corrected(refine: bool) -> None:
+    """Whisper-like timestamps (pauses absorbed into the next word) and the fix."""
+    app = create_app(
+        Settings(serve_toys=False, refine_onsets=refine),
+        store=MemoryStore(),
+        transcriber=MockTranscriber(absorb_pauses=1),
+    )
+    with TestClient(app) as c:
+        sid = open_session(c)
+        # Long pauses before "that" and "dog", as when pointing between phrases.
+        r, u = upload(c, sid, "p1", pauses={5: 700, 9: 500})
+        tr = wait_done(c, sid, "p1")["transcripts"][-1]
+        errs = [abs(g["start_ms"] - e.start_ms) for g, e in zip(tr["words"], u.words, strict=True)]
+        if refine:
+            assert max(errs) <= 20, errs
+        else:
+            assert max(errs) >= 700, errs  # the swallowed pause shows up as a late start

@@ -79,13 +79,21 @@ class MockTranscriber:
     delay_ms     simulated processing time
     noise_ms     Gaussian noise added to each word boundary
     drop_rate    probability of dropping a word (simulated recognition errors)
+    absorb_pauses  1 to imitate Whisper: each word starts where the previous one
+                 ended, so pauses are swallowed into the next word
     """
 
     name = "mock"
 
     def __init__(
-        self, delay_ms: float = 0.0, noise_ms: float = 0.0, drop_rate: float = 0.0, seed: int = 0
+        self,
+        delay_ms: float = 0.0,
+        noise_ms: float = 0.0,
+        drop_rate: float = 0.0,
+        absorb_pauses: float = 0.0,
+        seed: int = 0,
     ) -> None:
+        self.absorb_pauses = absorb_pauses
         self.model = "mock-script"
         self.delay_ms = delay_ms
         self.noise_ms = noise_ms
@@ -93,12 +101,17 @@ class MockTranscriber:
         self._rng = random.Random(seed)
 
     def configure(self, **kw: float) -> None:
-        for k in ("delay_ms", "noise_ms", "drop_rate"):
+        for k in ("delay_ms", "noise_ms", "drop_rate", "absorb_pauses"):
             if kw.get(k) is not None:
                 setattr(self, k, float(kw[k]))
 
     def state(self) -> dict[str, float]:
-        return {"delay_ms": self.delay_ms, "noise_ms": self.noise_ms, "drop_rate": self.drop_rate}
+        return {
+            "delay_ms": self.delay_ms,
+            "noise_ms": self.noise_ms,
+            "drop_rate": self.drop_rate,
+            "absorb_pauses": self.absorb_pauses,
+        }
 
     def transcribe(
         self, audio: bytes, mime: str | None, prompt: str | None, context: dict[str, Any]
@@ -120,6 +133,11 @@ class MockTranscriber:
                 s = max(0.0, w["start_ms"] + n1)
                 e = max(s, w["end_ms"] + n2)
                 words.append(Word(w["word"], s, e, 1.0))
+            if self.absorb_pauses:
+                prev_end = 0.0
+                for w in words:
+                    w.start_ms = prev_end
+                    prev_end = w.end_ms
             text = " ".join(w.word for w in words)
         else:
             text = f"[mock transcript: {len(audio)} bytes, no script attached]"
@@ -225,6 +243,7 @@ def make_transcriber(kind: str, **opts: Any) -> Transcriber:
             delay_ms=float(opts.get("mock_delay_ms", 0) or 0),
             noise_ms=float(opts.get("mock_noise_ms", 0) or 0),
             drop_rate=float(opts.get("mock_drop_rate", 0) or 0),
+            absorb_pauses=float(opts.get("mock_absorb_pauses", 0) or 0),
         )
     if kind in ("faster-whisper", "faster_whisper", "fw"):
         return FasterWhisperTranscriber(

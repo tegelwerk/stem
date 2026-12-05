@@ -21,6 +21,15 @@ from glossy.transcribe import Transcriber
 log = logging.getLogger("glossy.pipeline")
 
 
+def _refine(audio: bytes, mime: str | None, words: list[dict[str, Any]], params: dict[str, float]):  # type: ignore[no-untyped-def]  # noqa: E501
+    from glossy.onsets import decode_pcm, refine_words
+
+    pcm = decode_pcm(audio, mime)
+    if pcm is None:
+        return words, {"method": "whisper", "note": "audio not decodable here (ffmpeg missing?)"}
+    return refine_words(words, pcm, **params)
+
+
 class Hub:
     """Fan-out of JSON messages to the WebSocket clients of each session."""
 
@@ -53,7 +62,14 @@ class Pipeline:
         clock: Clock,
         prompt: str | None = None,
         workers: int = 1,
+        refine_onsets: bool = True,
+        warmup: bool = True,
+        timing_params: dict[str, float] | None = None,
     ) -> None:
+        self.refine_onsets = refine_onsets
+        self.timing_params = timing_params or {}
+        self.warmup = warmup
+        self.ready = not warmup
         self.store = store
         self.transcriber = transcriber
         self.hub = hub
@@ -102,7 +118,33 @@ class Pipeline:
     async def join(self) -> None:
         await self.queue.join()
 
+    async def _warm(self) -> None:
+        """Load the model with a second of silence before taking real work."""
+        import io
+        import wave
+
+        if self.transcriber is None or self.transcriber.name == "mock":
+            self.ready = True
+            return
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(16000)
+            wf.writeframes(b"\x00\x00" * 16000)
+        t0 = self.clock.now_ms()
+        try:
+            await asyncio.to_thread(
+                self.transcriber.transcribe, buf.getvalue(), "audio/wav", None, {}
+            )
+            log.info("transcriber warm in %.0f ms", self.clock.now_ms() - t0)
+        except Exception:
+            log.exception("warm-up failed; the first utterance will load the model")
+        self.ready = True
+
     async def _worker(self, i: int) -> None:
+        if i == 0 and self.warmup:
+            await self._warm()
         while True:
             sid, uid = await self.queue.get()
             try:
@@ -140,6 +182,10 @@ class Pipeline:
         )
         record = tr.to_record()
         record["schema"] = TRANSCRIPT_SCHEMA
+        if self.refine_onsets and record["words"]:
+            record["words"], record["timing"] = await asyncio.to_thread(
+                _refine, audio, rec.get("mime"), record["words"], self.timing_params
+            )
         record["utterance_id"] = uid
         # Absolute server times for each word: the press start (server clock) plus
         # the offset of the word within the clip.

@@ -76,7 +76,23 @@ Cloud workspace (x86_64, no GPU), Tiled 0.2.23, headless Chrome, mock transcribe
 
 The overhead was 1,142 ms before node handles were cached and the uploaded audio was handed straight to the worker; Whisper's own time adds to the 365 ms.
 
-Still to measure with a real transcriber (`scripts/bench_phase1.py`): word error rate, latency for 5 s clips, word timing.
+Mac (Apple Silicon), mlx-whisper large-v3-turbo, speech from `say`, 2026-12-04, first run:
+
+| Criterion | Result | Target |
+| --- | --- | --- |
+| Word error rate, general phrases | 1.3 % | < 10 % |
+| Word error rate, scientific phrases | 2.8 % ("phloem" heard as "Flo-Am") | reported |
+| Upload to transcript, median, 4 to 6.5 s clips | 836 ms (Whisper 640 ms) | < 2000 ms |
+| First clip after start | 32.9 s (model loading) | |
+| Word starts within 150 ms | 7.8 % (median error 320 ms, 90th percentile 400 ms) | >= 90 % |
+
+The timing failure is systematic: Whisper's word starts absorb the silence before a word, so after a pause a word appears to start where the previous one ended. This is the case GLOSSY cares most about (pausing while pointing). Fixes added the same day, to be re-measured on the Mac:
+
+- Onset refinement (`glossy.onsets`): within each word's window, the start moves to where the sound begins; a pause of at least 60 ms is required when the window opens inside the previous word's sound. Whisper's own times are kept beside the refined ones. With a Whisper-like mock (pauses absorbed, 40 to 80 ms jitter on word times) refinement puts 99 to 100 % of starts within 150 ms, median error 0 ms.
+- Per-machine calibration (`glossy calibrate`): live clips through the running server, grid search over the onset detector and a constant offset, two-fold held-out check, defaults kept unless the fit is clearly better. Profiles are stored per transcriber in `~/.glossy/calibration.json` and loaded at startup.
+- Model warm-up at startup, so the first clip does not wait for the model to load.
+
+Next run on the Mac: `glossy bench`, `glossy calibrate`, restart, `glossy bench`.
 
 ## Open questions
 
@@ -93,3 +109,7 @@ Still to measure with a real transcriber (`scripts/bench_phase1.py`): word error
 | 2026-12-04 | Retries keep order: the oldest clip is retried and newer ones wait behind it | Utterances reach the server in the order they were spoken |
 | 2026-12-04 | Word timing criterion measured against synthesised clips with known word starts instead of manual marks | Repeatable without a person; same 150 ms threshold |
 | 2026-12-04 | `?token=` accepted besides the bearer header | `<audio src>` and WebSockets cannot set headers |
+| 2026-12-04 | Word onset refinement after transcription, on by default; Whisper's times kept as `whisper_start_ms` and `whisper_end_ms` | Mac benchmark: Whisper alone put 7.8 % of starts within 150 ms |
+| 2026-12-04 | Per-machine calibration profiles (`glossy calibrate`), loaded at startup per transcriber and model | Timing behaviour differs by transcriber, model and machine |
+| 2026-12-04 | Benchmark timing clips use two pause lengths (150 and 600 ms) and report signed error | Pointing pauses vary; the sign tells early from late |
+| 2026-12-04 | Model warm-up at startup | First clip took 33 s on the Mac while the model loaded |

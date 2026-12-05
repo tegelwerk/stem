@@ -102,6 +102,7 @@ class MockTranscriberIn(BaseModel):
     delay_ms: float | None = None
     noise_ms: float | None = None
     drop_rate: float | None = None
+    absorb_pauses: float | None = None
 
 
 class UtteranceMeta(BaseModel):
@@ -170,7 +171,13 @@ def create_app(
             mock_delay_ms=settings.mock_transcribe_delay_ms,
             mock_noise_ms=settings.mock_transcribe_noise_ms,
             mock_drop_rate=settings.mock_transcribe_drop_rate,
+            mock_absorb_pauses=settings.mock_transcribe_absorb_pauses,
         )
+    from glossy import calibration
+
+    timing, timing_source = calibration.timing_params(
+        transcriber.name, transcriber.model, settings.calibration or None
+    )
     hub = Hub()
     pipeline = Pipeline(
         store,
@@ -179,6 +186,9 @@ def create_app(
         clock,
         prompt=settings.transcribe_prompt or None,
         workers=settings.workers,
+        refine_onsets=settings.refine_onsets,
+        warmup=settings.warmup,
+        timing_params=timing,
     )
 
     @asynccontextmanager
@@ -213,7 +223,16 @@ def create_app(
             "store_ok": store.ping(),
             "mock": isinstance(clock, MockClock),
             "static_root": str(static_root) if static_root else None,
-            "transcriber": {"backend": transcriber.name, "model": transcriber.model},
+            "transcriber": {
+                "backend": transcriber.name,
+                "model": transcriber.model,
+                "ready": pipeline.ready,
+            },
+            "timing": {
+                "refine_onsets": settings.refine_onsets,
+                "source": timing_source,
+                "params": timing,
+            },
             "queue": pipeline.queue.qsize(),
         }
 

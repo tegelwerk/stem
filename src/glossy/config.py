@@ -37,10 +37,18 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "default"
     transcribe_prompt: str = ""
     workers: int = 1
+    # Move each word's start to where its sound begins (see glossy.onsets).
+    refine_onsets: bool = True
+    # Run one short silent clip through the model at startup so the first
+    # real utterance does not wait for the model to load.
+    warmup: bool = True
+    # Calibration file written by `glossy calibrate`; empty: ~/.glossy/calibration.json
+    calibration: str = ""
     # Mock transcriber faults
     mock_transcribe_delay_ms: float = 0.0
     mock_transcribe_noise_ms: float = 0.0
     mock_transcribe_drop_rate: float = 0.0
+    mock_transcribe_absorb_pauses: float = 0.0
 
     def token_map(self) -> dict[str, str]:
         pairs = [p.strip() for p in self.tokens.split(",") if p.strip()]

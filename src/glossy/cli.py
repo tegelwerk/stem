@@ -54,6 +54,11 @@ def _serve(args: argparse.Namespace) -> int:
     scheme = "https" if args.cert else "http"
     tr = app.state.transcriber
     print(f"GLOSSY transcriber: {tr.name} ({tr.model})")
+    tp = app.state.pipeline
+    from glossy import calibration as _cal
+
+    _, src = _cal.timing_params(tr.name, tr.model, settings.calibration or None)
+    print(f"GLOSSY word timing: {src}" + ("" if tp.refine_onsets else " (refinement off)"))
     print(f"GLOSSY toys: {where}")
     if root:
         print(f"open {scheme}://{args.host}:{args.port}/")
@@ -104,6 +109,22 @@ def _dev_cert(args: argparse.Namespace) -> int:
     return 0
 
 
+def _bench(args: argparse.Namespace) -> int:
+    from glossy.bench import run_bench
+
+    res = run_bench(args.base, args.token, args.tts, args.quick)
+    if args.json:
+        Path(args.json).write_text(__import__("json").dumps(res, indent=2))
+    return 0
+
+
+def _calibrate(args: argparse.Namespace) -> int:
+    from glossy.bench import calibrate
+
+    calibrate(args.base, args.token, args.tts, args.quick, args.out, write=not args.dry_run)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="glossy")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -131,6 +152,22 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--name", action="append", default=[], help="extra DNS name")
     c.add_argument("--ip", action="append", default=[], help="extra IP address")
     c.set_defaults(func=_dev_cert)
+
+    for name, fn, helptext in (
+        ("bench", _bench, "measure Phase 1 criteria against a running server"),
+        ("calibrate", _calibrate, "fit word-timing parameters for this machine's transcriber"),
+    ):
+        b = sub.add_parser(name, help=helptext)
+        b.add_argument("--base", default="http://127.0.0.1:8443")
+        b.add_argument("--token", default="dev")
+        b.add_argument("--tts", choices=["say", "espeak", "mock"], help="speech synthesiser")
+        b.add_argument("--quick", action="store_true", help="fewer clips")
+        if name == "bench":
+            b.add_argument("--json", help="also write results to this file")
+        else:
+            b.add_argument("--out", help="calibration file (default ~/.glossy/calibration.json)")
+            b.add_argument("--dry-run", action="store_true", help="report, do not save")
+        b.set_defaults(func=fn)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

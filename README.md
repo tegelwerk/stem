@@ -105,13 +105,19 @@ python scripts/e2e_phase0.py            # clock faults
 python scripts/e2e_phase1.py            # scripted utterances, space bar, offline, duplicates, failures, audio
 ```
 
-Phase 1 acceptance with a real transcriber (speech synthesised with `say` on a Mac or `espeak-ng` on Linux):
+### Live benchmark and per-machine calibration
+
+With a server running on this machine (speech is synthesised with `say` on a Mac or `espeak-ng` on Linux; `--tts mock` with the mock transcriber):
 
 ```bash
-glossy serve --transcriber mlx-whisper --port 8443      # Mac
-glossy serve --transcriber faster-whisper --port 8443   # Spark
-python scripts/bench_phase1.py                          # word error rate, latency, word timing
+glossy serve --memory --transcriber mlx-whisper --port 8443   # Mac; faster-whisper on the Spark
+glossy bench          # word error rate, latency, word timing against the Phase 1 targets
+glossy calibrate      # fit word-timing settings for this transcriber on this machine
+# restart glossy serve: it prints "word timing: calibrated <date>"
+glossy bench          # confirm
 ```
+
+`glossy calibrate` saves one profile per transcriber and model in `~/.glossy/calibration.json` (set `GLOSSY_CALIBRATION` to use another file). It keeps the defaults unless the fitted settings are clearly better, including on clips held out of the fit. `/health` shows which timing settings are in use.
 
 ## Layout
 
