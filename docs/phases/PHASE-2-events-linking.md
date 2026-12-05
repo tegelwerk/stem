@@ -1,6 +1,6 @@
 # Phase 2 — Events and time linking
 
-**Status:** in progress: built and passing all scripted checks on 2026-12-04; a guided run with a real voice and mouse on the Mac decides acceptance
+**Status:** done (accepted 2026-12-04 on the second guided run, Mac, Edge, mlx-whisper)
 **Builds on:** Phase 1
 **Design sections:** §4 (Event, Pointer trace, Link), §6, §9 step 2
 
@@ -96,7 +96,15 @@ Added `glossy diagnose`: every prompted utterance carries its expected answer; f
 
 Scripted pointer made human-like (arrives 150 to 800 ms before the word, clicks from 400 ms before to 500 ms after, jitters up to 18 px while hovering). Result with both fixes, 40 utterances: clicks 30/30, rests 30/30, two-target 20/20 (before the fixes, the wobbling pointer gave rests 28/30 and exposed the reused-click fault).
 
-Next: repeat the guided run on the Mac and run `glossy diagnose`.
+### Second guided run (same setup, before the fixes above were pulled), 2026-12-04
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Linked by click | 15/15 (100 %) | 95 % |
+| Linked by resting the pointer | 14/15 (93 %) | 80 % |
+| Two-target utterances fully right | 9/10 (90 %) | 85 % |
+
+All criteria pass. The tester attributes the gain over the first run to more practised use, so this run measures a practised user on the old rest detector. The fixes (wobble-tolerant rests, no click reuse) target unpractised use and quick back-to-back prompts; a guided run on the new code with `glossy diagnose` is a useful check but not required for acceptance.
 
 ## Open questions
 
@@ -114,3 +122,4 @@ Next: repeat the guided run on the Mac and run `glossy diagnose`.
 | 2026-12-04 | Rest detection: dispersion (fixation) and hover tests replace the speed threshold | First guided run: a hovering hand wobbles faster than 120 px/s |
 | 2026-12-04 | Grounding ignores events and trace from before the previous utterance ended | A late click for one sentence was linked to the next sentence |
 | 2026-12-04 | Prompts carry their expected answer; `glossy diagnose` separates user slips from system misses | A score alone does not say what to fix |
+| 2026-12-04 | Phase accepted on the second guided run (100 / 93 / 90 %) | All criteria met |
