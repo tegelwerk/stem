@@ -56,6 +56,7 @@ Open <http://127.0.0.1:8443/> for the list of toy pages:
 
 - `phase0-session`: clock sync and clock faults
 - `phase1-talkbox`: hold space (or the button), speak, release; transcripts with word timings, audio playback, offline and failure switches
+- `a11y-probe`: a labelled SVG petiole section next to the same picture in a canvas; hover to see what GLOSSY can read from the accessibility tree (docs/ACCESSIBILITY.md)
 - `phase2-click-and-say`: point at shapes (click or rest) while saying "this one", "that one"; each deictic is linked to a shape, shown on a timeline; scripted scenarios and a guided test that scores you
 
 ### HTTPS, needed for phones and the microphone
@@ -125,7 +126,7 @@ glossy bench          # confirm
 
 ```
 src/glossy/        service: api/, store.py (Tiled), pipeline.py, transcribe.py, clock.py, mock/, cli.py
-clients/js/        browser helpers used by the toys: clock.js, mock.js, recorder.js, uploader.js, stream.js
+clients/js/        browser helpers used by the toys: a11y.js, clock.js, mock.js, recorder.js, uploader.js, stream.js
 toys/              one throwaway partner application per phase
 docs/phases/       implementation plan, one document per phase
 tests/

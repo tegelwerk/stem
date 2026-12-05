@@ -22,6 +22,7 @@ export class EventLogger {
     now = localNow,
     clock = null, // ClockSync for this device; its estimate converts to server time
     hitTest = () => null, // (x, y) -> item id or null
+    describe = null, // optional (x, y) -> target record (see a11y.js describeAt), added to clicks
     sampleHz = 30,
     bufferMs = 15000,
     baseUrl = null,
@@ -30,7 +31,7 @@ export class EventLogger {
     fetch: fetchImpl = (...a) => globalThis.fetch(...a),
     flushMs = 1000,
   } = {}) {
-    Object.assign(this, { clientId, now, clock, hitTest, sampleHz, bufferMs, baseUrl, sessionId, token, flushMs });
+    Object.assign(this, { clientId, now, clock, hitTest, describe, sampleHz, bufferMs, baseUrl, sessionId, token, flushMs });
     this.fetch = fetchImpl;
     this.events = [];   // all explicit events, local time
     this.trace = [];    // [t, x, y, item]
@@ -80,7 +81,9 @@ export class EventLogger {
 
   click(x, y) {
     this.move(x, y);
-    return this.log("click", { item: this.hitTest(x, y), x, y });
+    const payload = { item: this.hitTest(x, y), x, y };
+    if (this.describe) payload.target = this.describe(x, y);
+    return this.log("click", payload);
   }
 
   offset() { return this.clock?.estimate ? this.clock.estimate.offset : null; }

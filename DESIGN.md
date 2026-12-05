@@ -145,6 +145,8 @@ The display layer belongs to the partner application. GLOSSY defines the contrac
 | 2 Annotating | Level 1, `pick`, annotation events (box, sphere, polygon, segment set, range) | Grounded annotations ready for export |
 | 3 Interactive | Level 2 and `execute(command)`, each outcome logged | Voice commands that change the application |
 
+**Accessibility route.** A page that is already accessible meets part of this contract. The element under the pointer has a role and an accessible name in the browser's accessibility tree, and SVG views can mark parts with the WAI-ARIA graphics roles. GLOSSY reads these, adds `data-glossy-item` and `data-glossy-uri` for the data reference, and uses named interactive elements as voice-command targets. Canvas and WebGL views get nothing from the tree for the image itself and still need `screenToWorld`. See docs/ACCESSIBILITY.md.
+
 GLOSSY delivers the specification, the JSON Schemas and a conformance suite. The suite validates events against the schemas, replays logged view states against declared transforms, and checks that a screen-to-world round trip stays within half a pixel at every zoom and pyramid level. The session records each application's declared level and last conformance result, so exports can filter on how far a link can be trusted. Tools that cannot be modified can reach level 0 through a browser extension.
 
 ## 9. Processing pipeline

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GLOSSY · accessibility probe</title>
+<style>
+  :root { --ink: #1d2230; --muted: #667085; --rule: #d0d5dd; --bg: #fafaf7; --hi: #c2410c; }
+  body { font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 24px; max-width: 1100px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 0 0 6px; }
+  p.lede { color: var(--muted); margin: 0 0 16px; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel { border: 1px solid var(--rule); border-radius: 8px; padding: 12px; background: white; }
+  .view { width: 100%; aspect-ratio: 1 / 1; display: block; border-radius: 6px; background: #f4f1ea; cursor: crosshair; }
+  .toolbar { display: flex; gap: 6px; margin-top: 8px; }
+  .toolbar button { font: inherit; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; background: white; }
+  pre { background: #f2f4f7; border-radius: 6px; padding: 8px; min-height: 9.5em; margin: 8px 0 0; font-size: 12.5px; white-space: pre-wrap; }
+  svg [data-glossy-item]:hover > path, svg [data-glossy-item]:hover > ellipse, svg [data-glossy-item]:hover > circle { stroke: var(--hi); stroke-width: 3; }
+  .targets { columns: 3; font-size: 13px; color: var(--muted); padding-left: 18px; }
+  label.switch { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Accessibility probe</h1>
+<p class="lede">Hover or click in either view. The left view is SVG with ARIA graphics roles and accessible names, so GLOSSY can read what each part is from the accessibility tree. The right view draws the same picture into a canvas, which the tree sees as one unlabelled element.</p>
+
+<div class="panels">
+  <section class="panel" aria-labelledby="svg-head">
+    <h2 id="svg-head">Petiole section 3 (SVG, labelled)</h2>
+    <svg id="svgview" class="view" viewBox="0 0 400 400" aria-labelledby="svg-head" data-glossy-uri="tiled://demo/petiole/s3/labels"></svg>
+    <div class="toolbar" role="toolbar" aria-label="View tools">
+      <button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button>Save labels</button>
+    </div>
+    <label class="switch"><input type="checkbox" id="strip"> strip ARIA and titles (an SVG built without accessibility)</label>
+    <pre id="svgout">hover the section…</pre>
+  </section>
+  <section class="panel">
+    <h2>Same section (canvas, unlabelled)</h2>
+    <canvas id="canvasview" class="view" width="400" height="400"></canvas>
+    <div class="toolbar"><button disabled>no tools</button></div>
+    <label class="switch">&nbsp;</label>
+    <pre id="canvasout">hover the section…</pre>
+  </section>
+</div>
+
+<h2 style="margin-top:18px">Voice targets on this page</h2>
+<p class="lede">Every named element a voice-control tool would offer ("click Save labels"), and that GLOSSY could match a spoken term to.</p>
+<ul class="targets" id="targets"></ul>
+
+<script type="module">
+import { describeAt, targets } from "../../clients/js/a11y.js";
+
+// A schematic dicot petiole: epidermis, collenchyma, cortex, a ring of
+// vascular bundles (phloem outside, xylem inside) with fiber caps, and pith.
+const parts = [];
+const C = 200;
+parts.push({ id: "epidermis", term: "petiole epidermis", name: "epidermis", shape: "circle", r: 180, fill: "#9bbf85" });
+parts.push({ id: "collenchyma", term: "collenchyma", name: "collenchyma", shape: "circle", r: 172, fill: "#c9dbb0" });
+parts.push({ id: "cortex", term: "petiole cortex", name: "cortex", shape: "circle", r: 150, fill: "#ece4cf" });
+parts.push({ id: "pith", term: "pith", name: "pith", shape: "circle", r: 70, fill: "#f6f1e3" });
+const N = 7;
+for (let k = 0; k < N; k++) {
+  const a = (2 * Math.PI * k) / N - Math.PI / 2, rx = C + 105 * Math.cos(a), ry = C + 105 * Math.sin(a), deg = (a * 180) / Math.PI + 90;
+  parts.push({ id: `bundle-${k + 1}`, term: "vascular bundle", name: `bundle ${k + 1}`, shape: "bundle", x: rx, y: ry, deg,
+    desc: "fiber cap, phloem outside, cambium, xylem inside" });
+}
+
+const NS = "http://www.w3.org/2000/svg";
+const el = (t, a = {}, parent) => { const e = document.createElementNS(NS, t); for (const [k, v] of Object.entries(a)) e.setAttribute(k, v); parent?.appendChild(e); return e; };
+
+function drawSvg(strip) {
+  const svg = document.getElementById("svgview");
+  svg.replaceChildren();
+  for (const p of parts) {
+    const g = el("g", strip ? {} : { role: "graphics-symbol", "aria-roledescription": p.term, "data-glossy-item": p.id }, svg);
+    if (!strip) el("title", {}, g).textContent = p.name;
+    if (!strip && p.desc) el("desc", {}, g).textContent = p.desc;
+    if (p.shape === "circle") el("circle", { cx: C, cy: C, r: p.r, fill: p.fill, stroke: "#5b6b4a", "stroke-width": 1 }, g);
+    else {
+      const b = el("g", { transform: `translate(${p.x} ${p.y}) rotate(${p.deg})` }, g);
+      el("ellipse", { cx: 0, cy: -16, rx: 17, ry: 7, fill: "#8a7b5c" }, b);          // fiber cap
+      el("ellipse", { cx: 0, cy: -5, rx: 16, ry: 9, fill: "#d79a6a" }, b);           // phloem
+      el("ellipse", { cx: 0, cy: 11, rx: 14, ry: 12, fill: "#7aa0c4" }, b);          // xylem
+      for (const [vx, vy] of [[-6, 9], [5, 12], [0, 17]]) el("circle", { cx: vx, cy: vy, r: 3, fill: "#24425f" }, b);
+    }
+  }
+}
+
+function drawCanvas() {
+  const ctx = document.getElementById("canvasview").getContext("2d");
+  for (const p of parts) {
+    if (p.shape === "circle") { ctx.beginPath(); ctx.arc(C, C, p.r, 0, 2 * Math.PI); ctx.fillStyle = p.fill; ctx.fill(); ctx.strokeStyle = "#5b6b4a"; ctx.stroke(); continue; }
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((p.deg * Math.PI) / 180);
+    for (const [cy, rx, ry, f] of [[-16, 17, 7, "#8a7b5c"], [-5, 16, 9, "#d79a6a"], [11, 14, 12, "#7aa0c4"]]) { ctx.beginPath(); ctx.ellipse(0, cy, rx, ry, 0, 0, 2 * Math.PI); ctx.fillStyle = f; ctx.fill(); }
+    ctx.fillStyle = "#24425f"; for (const [vx, vy] of [[-6, 9], [5, 12], [0, 17]]) { ctx.beginPath(); ctx.arc(vx, vy, 3, 0, 2 * Math.PI); ctx.fill(); }
+    ctx.restore();
+  }
+}
+
+const show = (out, d, how) => {
+  out.textContent = d ? `${how}\n` + JSON.stringify(d, null, 1) : `${how}\nnothing GLOSSY can name`;
+};
+function probe(viewId, outId) {
+  const view = document.getElementById(viewId), out = document.getElementById(outId);
+  const at = describeAt(view);
+  const xy = (e) => { const r = view.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  view.addEventListener("pointermove", (e) => {
+    const d = at(...xy(e));
+    show(out, d, viewId === "canvasview" ? "pointer over <canvas>; the tree has one element, no name" : "pointer over:");
+  });
+  view.addEventListener("pointerdown", (e) => show(out, at(...xy(e)), "click target:"));
+}
+
+function listTargets() {
+  document.getElementById("targets").replaceChildren(...targets(document.body).map((t) => {
+    const li = document.createElement("li");
+    li.textContent = `${t.name}  (${t.roledescription || t.role})`;
+    return li;
+  }));
+}
+
+drawSvg(false); drawCanvas(); listTargets();
+probe("svgview", "svgout"); probe("canvasview", "canvasout");
+document.getElementById("strip").addEventListener("change", (e) => { drawSvg(e.target.checked); listTargets(); });
+</script>
+</body>
+</html>
