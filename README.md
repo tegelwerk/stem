@@ -4,7 +4,7 @@
 
 Push-to-talk annotation for scientific images: an expert points and speaks, and GLOSSY links each word to the data item being pointed at, against a preloaded ontology. See [DESIGN.md](DESIGN.md) and the [phase plan](docs/phases/README.md).
 
-**Status:** Phases 0 and 1 done (accepted on a Mac with mlx-whisper). Next: Phase 2, events and time linking.
+**Status:** Phases 0 and 1 done (accepted on a Mac with mlx-whisper). Phase 2 (events and time linking) built; guided test with a real voice and mouse pending.
 
 ## Setup
 
@@ -56,6 +56,7 @@ Open <http://127.0.0.1:8443/> for the list of toy pages:
 
 - `phase0-session`: clock sync and clock faults
 - `phase1-talkbox`: hold space (or the button), speak, release; transcripts with word timings, audio playback, offline and failure switches
+- `phase2-click-and-say`: point at shapes (click or rest) while saying "this one", "that one"; each deictic is linked to a shape, shown on a timeline; scripted scenarios and a guided test that scores you
 
 ### HTTPS, needed for phones and the microphone
 
@@ -103,6 +104,7 @@ Browser checks with Playwright (`pip install playwright && playwright install ch
 glossy serve --mock --transcriber mock --port 8443
 python scripts/e2e_phase0.py            # clock faults
 python scripts/e2e_phase1.py            # scripted utterances, space bar, offline, duplicates, failures, audio
+python scripts/e2e_phase2.py            # 40 scripted utterances with clicks and dwells, clock-error sweep
 ```
 
 ### Live benchmark and per-machine calibration

@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLOSSY · Phase 2 · Click and say</title>
+<style>
+  :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
+  body { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 8px; }
+  .sub { color: var(--quiet); font-size: 13px; margin-bottom: 14px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 0 0 10px; }
+  legend { font-size: 13px; color: var(--quiet); padding: 0 6px; }
+  label { font-size: 13px; margin-right: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  input, select { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; }
+  input[type=number] { width: 70px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+  button.secondary { background: white; color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  canvas { border: 1px solid var(--rule); border-radius: 8px; display: block; touch-action: none; cursor: crosshair; }
+  #ptt { width: 100%; padding: 16px; font-size: 16px; border-radius: 10px; margin-top: 8px; user-select: none; touch-action: none; }
+  #ptt.rec { background: var(--bad); border-color: var(--bad); }
+  .row { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .head { font-size: 12px; color: var(--quiet); display: flex; gap: 10px; flex-wrap: wrap; }
+  .text { font-size: 15px; margin: 4px 0; }
+  .links { font-size: 13px; margin: 4px 0; }
+  .lk { display: inline-block; margin-right: 10px; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule); }
+  .lk.click { border-color: var(--ok); } .lk.dwell { border-color: var(--accent); } .lk.pointer, .lk.none { border-color: var(--warn); }
+  .lk.wrong { background: #fbebeb; }
+  svg text { font-size: 10.5px; fill: var(--quiet); }
+  table { border-collapse: collapse; font-size: 13px; } td, th { border-bottom: 1px solid var(--rule); padding: 4px 10px; text-align: left; }
+  #log { font-size: 12px; color: var(--quiet); max-height: 90px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<h1>GLOSSY · Phase 2 · Click and say</h1>
+<div class="sub">Hold space and point: click a shape, or rest the pointer on it, and say "this one", "that one". Each "this" and "that" is linked to the shape you meant.</div>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label>Server <input id="base" size="26"></label>
+  <label>Token <input id="token" value="dev" size="6"></label>
+  <button id="open">Open session</button>
+  <span id="sessionInfo" style="font-size:12px;color:var(--quiet)"></span>
+</fieldset>
+
+<fieldset>
+  <legend>Input</legend>
+  <label><input type="radio" name="src" value="mic" checked> Microphone</label>
+  <label><input type="radio" name="src" value="mock"> Mock microphone</label>
+  <label>Mock line <input id="mockLine" value="this one and that one" size="28"></label>
+  <span style="font-size:12px;color:var(--quiet)">· Pointer device clock offset <input type="number" id="ptrSkew" value="0"> ms
+  <select id="ptrSync"><option value="synced">synced on its own</option><option value="stale">not synced (uses the microphone's offset)</option></select>
+  <button class="secondary" id="applyPtr">Apply</button></span>
+</fieldset>
+
+<canvas id="board" width="900" height="380"></canvas>
+<button id="ptt" disabled>Open a session first</button>
+
+<fieldset style="margin-top:10px">
+  <legend>Scenario (automatic: mock microphone plus a scripted pointer)</legend>
+  <label>Utterances <input type="number" id="nSteps" value="12"></label>
+  <label>Seed <input type="number" id="seed" value="1"></label>
+  <button class="secondary" id="runScenario">Run scenario</button>
+  <span id="progress" style="font-size:12px;color:var(--quiet)"></span>
+  <div style="margin-top:8px"><button class="secondary" id="guidedBtn">Guided test with your voice and mouse</button>
+    <label style="margin-left:8px">Prompts <input type="number" id="nGuided" value="20"></label></div>
+  <div id="guide" style="display:none;margin-top:10px;padding:12px;border:2px solid var(--accent);border-radius:8px;font-size:16px"></div>
+  <div id="score" style="margin-top:8px"></div>
+</fieldset>
+
+<h2>Utterances</h2>
+<div id="rows"></div>
+<div id="log"></div>
+
+<script type="module">
+import { ClockSync, localNow } from "../../clients/js/clock.js";
+import { skewedNow, mockMicrophone } from "../../clients/js/mock.js";
+import { PushToTalk } from "../../clients/js/recorder.js";
+import { Uploader, MemoryStorage, IndexedDBStorage } from "../../clients/js/uploader.js";
+import { ResultStream } from "../../clients/js/stream.js";
+import { EventLogger } from "../../clients/js/events.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
+$("base").value = location.origin;
+const params = new URLSearchParams(location.search);
+
+// ---- board -------------------------------------------------------------
+const COLORS = [["red", "#d94841"], ["blue", "#2f6fde"], ["green", "#2f9e44"], ["orange", "#e8590c"], ["purple", "#7048e8"], ["teal", "#0c8599"]];
+const KINDS = ["circle", "square", "triangle"];
+const SHAPES = [];
+for (let i = 0; i < 12; i++) {
+  const [cname, hex] = COLORS[i % 6];
+  const kind = KINDS[(i + Math.floor(i / 6)) % 3];
+  SHAPES.push({ id: `s${i + 1}`, name: `${cname} ${kind}`, color: hex, kind, x: 90 + (i % 6) * 144, y: i < 6 ? 95 : 245, r: 42 });
+}
+const NEUTRAL = { x: 450, y: 350 }; // empty strip at the bottom
+const board = $("board");
+const ctx2d = board.getContext("2d");
+const flash = new Map(); // id -> until (ms)
+
+function hitTest(x, y) {
+  const s = SHAPES.find((s) => Math.hypot(x - s.x, y - s.y) <= s.r + 6);
+  return s ? s.id : null;
+}
+
+function draw() {
+  ctx2d.clearRect(0, 0, board.width, board.height);
+  const now = performance.now();
+  for (const s of SHAPES) {
+    ctx2d.save();
+    ctx2d.fillStyle = s.color; ctx2d.globalAlpha = 0.85;
+    ctx2d.beginPath();
+    if (s.kind === "circle") ctx2d.arc(s.x, s.y, s.r, 0, 2 * Math.PI);
+    else if (s.kind === "square") ctx2d.rect(s.x - s.r * 0.85, s.y - s.r * 0.85, s.r * 1.7, s.r * 1.7);
+    else { ctx2d.moveTo(s.x, s.y - s.r); ctx2d.lineTo(s.x + s.r, s.y + s.r * 0.8); ctx2d.lineTo(s.x - s.r, s.y + s.r * 0.8); ctx2d.closePath(); }
+    ctx2d.fill();
+    ctx2d.globalAlpha = 1;
+    if ((flash.get(s.id) || 0) > now) { ctx2d.lineWidth = 5; ctx2d.strokeStyle = "#1d1d1b"; ctx2d.stroke(); }
+    ctx2d.fillStyle = "#fff"; ctx2d.font = "600 13px system-ui"; ctx2d.textAlign = "center"; ctx2d.fillText(s.id, s.x, s.y + 5);
+    ctx2d.restore();
+    ctx2d.fillStyle = "#6b6b66"; ctx2d.font = "11px system-ui"; ctx2d.textAlign = "center"; ctx2d.fillText(s.name, s.x, s.y + s.r + 16);
+  }
+  if (guided) {
+    const step = guided.steps[guided.i];
+    step?.targets.forEach((t, k) => {
+      const sh = SHAPES.find((x) => x.id === t.item);
+      ctx2d.beginPath(); ctx2d.arc(sh.x + sh.r * 0.8, sh.y - sh.r * 0.8, 13, 0, 2 * Math.PI);
+      ctx2d.fillStyle = "#1d1d1b"; ctx2d.fill();
+      ctx2d.fillStyle = "#fff"; ctx2d.font = "700 14px system-ui"; ctx2d.textAlign = "center";
+      ctx2d.fillText(String(k + 1), sh.x + sh.r * 0.8, sh.y - sh.r * 0.8 + 5);
+    });
+  }
+  if (logger?.pos) { ctx2d.beginPath(); ctx2d.arc(logger.pos.x, logger.pos.y, 5, 0, 2 * Math.PI); ctx2d.fillStyle = "#1d1d1b"; ctx2d.fill(); }
+  requestAnimationFrame(draw);
+}
+
+// ---- state -------------------------------------------------------------
+let session = null, micClock = null, uploader = null, stream = null, logger = null, ptrClock = null, unbind = null;
+const rows = new Map(); // utterance id -> {clip, transcript, links, utterance, truth}
+const ptt = new PushToTalk({ keepStream: true });
+let mock = null, ptrPressStart = null, pendingTruth = null, scripted = false;
+let guided = null; // {steps, i} while a guided test runs
+
+function src() { return document.querySelector("input[name=src]:checked").value; }
+
+function pressContext() {
+  ptrPressStart = logger.now();
+  if (guided && !pendingTruth) pendingTruth = guided.steps[guided.i];
+  if (src() !== "mock" && !scripted) return {};
+  const text = scripted && pendingTruth ? pendingTruth.text : $("mockLine").value;
+  mock = mockMicrophone(text);
+  ptt.stream = mock.stream;
+  return { mock_script: JSON.stringify({ text, words: mock.script.words, mock: true }) };
+}
+
+ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
+ptt.on("error", (e) => log(`recorder: ${e.name || e}`));
+ptt.on("clip", (clip) => {
+  $("ptt").classList.remove("rec"); $("ptt").textContent = "Hold to talk (or hold space) while pointing";
+  if (mock) { const m = mock; setTimeout(() => m.stop(), 300); mock = null; ptt.stream = null; }
+  const truth = pendingTruth; pendingTruth = null;
+  const t0 = ptrPressStart - 1500, endPtr = logger.now();
+  rows.set(clip.id, { clip, truth, status: "recording" });
+  render(clip.id);
+  // Wait for the pointer tail after release, then attach the window and upload.
+  setTimeout(() => {
+    const w = logger.window(t0, endPtr + 600);
+    rows.get(clip.id).nEvents = w.events.events.length;
+    rows.get(clip.id).nTrace = w.trace.samples.length;
+    uploader.add(clip, w);
+  }, 650);
+});
+
+async function makePointerDevice() {
+  unbind?.(); logger?.stop(); ptrClock?.stop();
+  const skew = +$("ptrSkew").value;
+  const now = skew ? skewedNow({ offsetMs: skew }) : localNow;
+  if ($("ptrSync").value === "synced") {
+    ptrClock = new ClockSync({ baseUrl: $("base").value, sessionId: session.session_id, token: $("token").value, now, intervalMs: 60000 });
+    await ptrClock.measure(); ptrClock.start();
+  } else {
+    ptrClock = { estimate: micClock.estimate, stop() {} }; // stale: the microphone's offset, wrong by the skew
+  }
+  logger = new EventLogger({ clientId: "pointer", now, clock: ptrClock, hitTest, baseUrl: $("base").value,
+    sessionId: session.session_id, token: $("token").value }).start();
+  unbind = logger.bind(board);
+  logger.onEvent((ev) => { if (ev.payload.item) flash.set(ev.payload.item, performance.now() + 250); });
+  log(`pointer device: clock offset ${skew} ms, ${$("ptrSync").value}${ptrClock.estimate ? `, estimate ${ptrClock.estimate.offset.toFixed(1)} ms` : ""}`);
+}
+
+async function openSession() {
+  const base = $("base").value, token = $("token").value;
+  const r = await fetch(`${base}/sessions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "phase2 click and say", metadata: { toy: "phase2-click-and-say", shapes: SHAPES } }) });
+  session = await r.json();
+  $("sessionInfo").textContent = `session ${session.session_id}`;
+  micClock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
+  await micClock.measure(); micClock.start();
+  await makePointerDevice();
+  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`glossy-${session.session_id}`);
+  uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "microphone", clock: micClock, storage, minBackoffMs: 300 });
+  uploader.onStatus((id, s) => { const row = rows.get(id); if (row) { row.status = s.state === "sent" ? "transcribing" : s.state; render(id); } });
+  stream = new ResultStream({ baseUrl: base, sessionId: session.session_id, token }).connect();
+  stream.on(async (m) => {
+    if (m.type === "transcript") {
+      const row = rows.get(m.utterance.utterance_id) || rows.set(m.utterance.utterance_id, {}).get(m.utterance.utterance_id);
+      row.transcript = m.transcript; row.utterance = m.utterance; row.status = "grounding"; render(m.utterance.utterance_id);
+    }
+    if (m.type === "links") {
+      const row = rows.get(m.utterance_id) || rows.set(m.utterance_id, {}).get(m.utterance_id);
+      row.links = m.links; row.status = "done";
+      for (const l of m.links.links) if (l.item) flash.set(l.item, performance.now() + 1500);
+      await loadTimeline(m.utterance_id);
+      render(m.utterance_id); scoreAll();
+    }
+  });
+  ptt.bindKey(window, pressContext);
+  ptt.bindButton($("ptt"), pressContext);
+  $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space) while pointing";
+  log(`session ${session.session_id} opened`);
+}
+
+async function loadTimeline(id) {
+  const row = rows.get(id);
+  const words = row.transcript?.words || [];
+  if (!words.length) return;
+  const t0 = words[0].start_server_ms - 1500, t1 = words[words.length - 1].end_server_ms + 800;
+  const H = { Authorization: `Bearer ${$("token").value}` };
+  const base = $("base").value, sid = session.session_id;
+  row.events = await (await fetch(`${base}/sessions/${sid}/events?t0=${t0}&t1=${t1}`, { headers: H })).json();
+  row.trace = await (await fetch(`${base}/sessions/${sid}/utterances/${id}/trace`, { headers: H })).json();
+  row.span = [t0, t1];
+}
+
+// ---- rendering ---------------------------------------------------------
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+function timeline(row) {
+  if (!row.span) return "";
+  const W = 940, L = 6, [t0, t1] = row.span;
+  const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - 2 * L);
+  const words = row.transcript.words;
+  const links = row.links?.links || [];
+  const itemColor = (id) => SHAPES.find((s) => s.id === id)?.color || "#a3a29b";
+  let svg = `<svg viewBox="0 0 ${W} 118" width="100%">`;
+  // pointer trace: a band colored by the item under the pointer
+  const tr = row.trace || [];
+  for (let k = 0; k + 1 < tr.length; k++) {
+    if (!tr[k].item) continue;
+    svg += `<rect x="${X(tr[k].t_ms)}" y="86" width="${Math.max(1, X(tr[k + 1].t_ms) - X(tr[k].t_ms))}" height="10" fill="${itemColor(tr[k].item)}" fill-opacity="0.6"/>`;
+  }
+  svg += `<text x="${L}" y="110">pointer over</text>`;
+  // clicks
+  for (const e of row.events || []) {
+    if (e.type !== "click") continue;
+    svg += `<line x1="${X(e.t_ms)}" x2="${X(e.t_ms)}" y1="56" y2="100" stroke="${itemColor(e.payload.item)}" stroke-width="2"/><text x="${X(e.t_ms) + 3}" y="66">${esc(e.payload.item || "·")}</text>`;
+  }
+  // words
+  words.forEach((w, i) => {
+    const deictic = links.find((l) => l.word_index === i);
+    svg += `<rect x="${X(w.start_server_ms)}" y="${i % 2 ? 20 : 6}" width="${Math.max(2, X(w.end_server_ms) - X(w.start_server_ms))}" height="12" rx="3" fill="${deictic ? "#1d1d1b" : "#2f6fde"}" fill-opacity="${deictic ? 0.8 : 0.25}"/>`;
+    svg += `<text x="${X(w.start_server_ms) + 2}" y="${i % 2 ? 30 : 16}" style="fill:${deictic ? "#fff" : "#1d1d1b"}">${esc(w.word)}</text>`;
+  });
+  // links: from the deictic word down to the event or dwell
+  for (const l of links) {
+    if (l.gap_ms == null) continue;
+    const xw = X(l.word_start_ms), xe = X(l.word_start_ms + l.gap_ms);
+    svg += `<path d="M${xw} 34 C ${xw} 50, ${xe} 44, ${xe} ${l.method === "click" ? 56 : 86}" fill="none" stroke="${itemColor(l.item)}" stroke-width="1.5" stroke-dasharray="${l.method === "click" ? "" : "3 3"}"/>`;
+  }
+  svg += `<text x="${W - L}" y="110" text-anchor="end">${((t1 - t0) / 1000).toFixed(1)} s</text></svg>`;
+  return svg;
+}
+
+function render(id) {
+  const row = rows.get(id);
+  if (!row) return;
+  if (!row.el) { row.el = document.createElement("div"); row.el.className = "row"; $("rows").prepend(row.el); }
+  const links = row.links?.links || [];
+  const truthItems = row.truth?.targets.map((t) => t.item) || null;
+  row.el.innerHTML = `<div class="head"><span>${id.slice(0, 8)}</span><span>${row.status || ""}</span>
+      ${row.nEvents != null ? `<span>${row.nEvents} clicks, ${row.nTrace} pointer samples attached</span>` : ""}
+      ${row.truth ? `<span>scripted: ${row.truth.targets.map((t) => `${t.item} by ${t.mode}`).join(", ")}</span>` : ""}</div>
+    <div class="text">${esc(row.transcript?.text || "…")}</div>
+    <div class="links">${links.map((l, k) => {
+      const wrong = truthItems && truthItems[k] !== l.item;
+      return `<span class="lk ${l.method}${wrong ? " wrong" : ""}">“${esc(l.word)}” → <b>${esc(l.item || "nothing")}</b> · ${l.method}${l.gap_ms != null ? ` ${l.gap_ms > 0 ? "+" : ""}${l.gap_ms.toFixed(0)} ms` : ""}</span>`;
+    }).join("")}</div>
+    ${timeline(row)}`;
+}
+
+// ---- scenario -------------------------------------------------------------
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
+
+const ONE = ["this one", "look at this one", "that one is interesting", "this is the one I mean", "check that one"];
+const TWO = ["this one and that one", "move this one next to that one", "compare this one with that one", "this is bigger than that one"];
+
+export function makeScenario(n, seed = 1) {
+  const r = rng(seed);
+  const steps = [];
+  for (let i = 0; i < n; i++) {
+    const mode = i % 2 === 0 ? "click" : "dwell";
+    const two = Math.floor(i / 2) % 2 === 1;
+    const text = (two ? TWO : ONE)[Math.floor(r() * (two ? TWO.length : ONE.length))];
+    const picks = [...SHAPES].sort(() => r() - 0.5).slice(0, two ? 2 : 1);
+    steps.push({ text, mode, targets: picks.map((s) => ({ item: s.id, mode })), clickJitter: picks.map(() => -150 + 400 * r()) });
+  }
+  return steps;
+}
+
+const sleep = (ms) => new Promise((res) => setTimeout(res, Math.max(0, ms)));
+
+function dispatch(type, x, y) {
+  const r = board.getBoundingClientRect();
+  board.dispatchEvent(new PointerEvent(type, { clientX: r.left + x, clientY: r.top + y, bubbles: true, pointerId: 1 }));
+}
+
+async function glide(from, to, ms) {
+  const steps = Math.max(2, Math.round(ms / 33));
+  for (let k = 1; k <= steps; k++) {
+    dispatch("pointermove", from.x + ((to.x - from.x) * k) / steps, from.y + ((to.y - from.y) * k) / steps);
+    await sleep(ms / steps);
+  }
+}
+
+async function runStep(step) {
+  pendingTruth = step;
+  scripted = true;
+  dispatch("pointermove", NEUTRAL.x, NEUTRAL.y);
+  await ptt.start(pressContext());
+  const m = mock;
+  const micStart = m.start(); // local time the first tone plays (mic clock)
+  const words = m.script.words;
+  const deictics = words.map((w, i) => [w, i]).filter(([w]) => /^(this|that|these|those|here|there)$/i.test(w.word));
+  let pos = { ...NEUTRAL };
+  for (let k = 0; k < step.targets.length && k < deictics.length; k++) {
+    const [w] = deictics[k];
+    const s = SHAPES.find((x) => x.id === step.targets[k].item);
+    const wordAt = micStart + w.start_ms;
+    // arrive 350 ms before the word
+    await sleep(wordAt - 350 - 300 - localNow());
+    await glide(pos, s, 300);
+    pos = { x: s.x, y: s.y };
+    if (step.mode === "click") {
+      await sleep(wordAt + step.clickJitter[k] - localNow());
+      dispatch("pointerdown", s.x, s.y);
+      await sleep(150);
+    } else {
+      await sleep(wordAt + (w.end_ms - w.start_ms) + 200 - localNow()); // rest through the word
+    }
+    await glide(pos, NEUTRAL, 250);
+    pos = { ...NEUTRAL };
+  }
+  await sleep(micStart + m.script.durationMs + 150 - localNow());
+  await ptt.stop();
+  scripted = false;
+}
+
+const results = [];
+async function runScenario(n, seed) {
+  if (!session) await openSession();
+  document.querySelector("input[name=src][value=mock]").checked = true;
+  const steps = makeScenario(n, seed);
+  for (let i = 0; i < steps.length; i++) {
+    $("progress").textContent = `utterance ${i + 1} of ${steps.length}`;
+    await runStep(steps[i]);
+    await sleep(300);
+  }
+  $("progress").textContent = "waiting for results…";
+  const t = performance.now();
+  while ([...rows.values()].filter((r) => r.truth && r.status !== "done").length && performance.now() - t < 60000) await sleep(200);
+  $("progress").textContent = "done";
+  return scoreAll();
+}
+
+function scoreAll() {
+  const done = [...rows.values()].filter((r) => r.truth && r.links);
+  const cat = { click: [0, 0], dwell: [0, 0], two: [0, 0] };
+  for (const r of done) {
+    const got = r.links.links.map((l) => l.item);
+    const want = r.truth.targets.map((t) => t.item);
+    want.forEach((w, k) => { cat[r.truth.mode][1] += 1; if (got[k] === w) cat[r.truth.mode][0] += 1; });
+    if (want.length === 2) { cat.two[1] += 1; if (got[0] === want[0] && got[1] === want[1]) cat.two[0] += 1; }
+  }
+  const pct = ([a, b]) => (b ? (100 * a) / b : NaN);
+  const out = { utterances: done.length, click_pct: pct(cat.click), dwell_pct: pct(cat.dwell), two_target_pct: pct(cat.two), counts: cat };
+  $("score").innerHTML = `<table><tr><th>Measure</th><th>Result</th><th>Target</th></tr>
+    <tr><td>Deictics linked by click</td><td>${cat.click[0]}/${cat.click[1]} (${pct(cat.click).toFixed(0)}%)</td><td>95%</td></tr>
+    <tr><td>Deictics linked by resting the pointer</td><td>${cat.dwell[0]}/${cat.dwell[1]} (${pct(cat.dwell).toFixed(0)}%)</td><td>80%</td></tr>
+    <tr><td>Two-target utterances fully right</td><td>${cat.two[0]}/${cat.two[1]} (${pct(cat.two).toFixed(0)}%)</td><td>85%</td></tr></table>`;
+  return out;
+}
+
+function showGuide() {
+  const step = guided.steps[guided.i];
+  if (!step) {
+    $("guide").innerHTML = "Guided test finished. Scores are below.";
+    guided = null;
+    return;
+  }
+  const how = step.mode === "click"
+    ? (step.targets.length === 2 ? "click shape 1 as you say the first “this/that”, then shape 2 at the second" : "click shape 1 as you say “this/that”")
+    : (step.targets.length === 2 ? "rest the pointer on shape 1 at the first “this/that”, then on shape 2 at the second; do not click" : "rest the pointer on shape 1 as you say it; do not click");
+  $("guide").innerHTML = `<div style="font-size:12px;color:var(--quiet)">Prompt ${guided.i + 1} of ${guided.steps.length}. Hold space, then:</div>
+    <div>Say <b>“${esc(step.text)}”</b> and ${how}.</div>`;
+}
+
+async function startGuided() {
+  if (!session) await openSession();
+  document.querySelector("input[name=src][value=mic]").checked = true;
+  for (const r of rows.values()) r.el?.remove();
+  rows.clear();
+  guided = { steps: makeScenario(+$("nGuided").value, Date.now() % 1000), i: 0 };
+  $("guide").style.display = "block";
+  showGuide();
+}
+
+ptt.on("clip", () => {
+  if (guided) { guided.i += 1; setTimeout(showGuide, 700); }
+});
+
+$("guidedBtn").onclick = startGuided;
+$("open").onclick = openSession;
+$("applyPtr").onclick = () => session && makePointerDevice();
+$("runScenario").onclick = () => runScenario(+$("nSteps").value, +$("seed").value);
+draw();
+
+window.clickSay = {
+  openSession, runScenario, scoreAll, rows, makeScenario,
+  async setPointerDevice(skew, sync) { $("ptrSkew").value = skew; $("ptrSync").value = sync; await makePointerDevice(); },
+  reset() { for (const r of rows.values()) r.el?.remove(); rows.clear(); },
+  get session() { return session; },
+};
+</script>
+</body>
+</html>

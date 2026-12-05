@@ -11,6 +11,10 @@ Layout in Tiled::
               transcripts/          container
                 v1, v2, ...         container, metadata["glossy"] = transcript record
 
+Events from all clients go in <session>/events/ (one table per batch); each
+utterance may hold a pointer trace table ("trace") and versioned grounding
+results ("links/v1", ...).
+
 Audio is kept as the uploaded bytes (WebM/Opus, MP4/AAC, WAV) so nothing is lost
 in re-encoding. Transcripts are versioned children: reprocessing adds a version.
 
@@ -79,6 +83,32 @@ class Store(Protocol):
 
     def utterance_uri(self, session_id: str, utterance_id: str) -> str | None: ...
 
+    # Events, traces, links (Phase 2)
+    def add_events(self, session_id: str, events: list[dict[str, Any]]) -> int:
+        """Append events not seen before (by event_id); return how many were new."""
+        ...
+
+    def list_events(
+        self, session_id: str, t0: float | None = None, t1: float | None = None
+    ) -> list[dict[str, Any]]: ...
+
+    def put_trace(
+        self, session_id: str, utterance_id: str, samples: list[dict[str, Any]]
+    ) -> None: ...
+
+    def get_trace(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]: ...
+
+    def add_links(self, session_id: str, utterance_id: str, record: dict[str, Any]) -> int: ...
+
+    def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]: ...
+
+
+def _in_window(e: dict[str, Any], t0: float | None, t1: float | None) -> bool:
+    t = e.get("t_ms")
+    if t is None:
+        return t0 is None and t1 is None
+    return (t0 is None or t >= t0) and (t1 is None or t <= t1)
+
 
 class MemoryStore:
     """In-memory store with the same interface as TiledStore."""
@@ -88,6 +118,9 @@ class MemoryStore:
         self._utts: dict[str, dict[str, dict[str, Any]]] = {}
         self._audio: dict[tuple[str, str], bytes] = {}
         self._transcripts: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self._events: dict[str, dict[str, dict[str, Any]]] = {}
+        self._traces: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self._links: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
     def create_session(self, session_id: str, metadata: dict[str, Any]) -> dict[str, Any]:
         if session_id in self._sessions:
@@ -164,6 +197,39 @@ class MemoryStore:
     def utterance_uri(self, session_id: str, utterance_id: str) -> str | None:
         return None
 
+    def add_events(self, session_id: str, events: list[dict[str, Any]]) -> int:
+        self._session_utts(session_id)
+        log = self._events.setdefault(session_id, {})
+        new = 0
+        for e in events:
+            if e["event_id"] not in log:
+                log[e["event_id"]] = copy.deepcopy(e)
+                new += 1
+        return new
+
+    def list_events(
+        self, session_id: str, t0: float | None = None, t1: float | None = None
+    ) -> list[dict[str, Any]]:
+        self._session_utts(session_id)
+        evs = [e for e in self._events.get(session_id, {}).values() if _in_window(e, t0, t1)]
+        return sorted((copy.deepcopy(e) for e in evs), key=lambda e: e.get("t_ms") or 0)
+
+    def put_trace(self, session_id: str, utterance_id: str, samples: list[dict[str, Any]]) -> None:
+        self.get_utterance(session_id, utterance_id)
+        self._traces[(session_id, utterance_id)] = copy.deepcopy(samples)
+
+    def get_trace(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
+        return copy.deepcopy(self._traces.get((session_id, utterance_id), []))
+
+    def add_links(self, session_id: str, utterance_id: str, record: dict[str, Any]) -> int:
+        lst = self._links.setdefault((session_id, utterance_id), [])
+        version = len(lst) + 1
+        lst.append({**copy.deepcopy(record), "version": version})
+        return version
+
+    def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
+        return copy.deepcopy(self._links.get((session_id, utterance_id), []))
+
 
 class TiledStore:
     """Store backed by a writable Tiled server."""
@@ -178,6 +244,10 @@ class TiledStore:
         self._utt_containers: dict[str, Any] = {}
         self._utt_nodes: dict[tuple[str, str], Any] = {}
         self._tr_nodes: dict[tuple[str, str], Any] = {}
+        self._link_nodes: dict[tuple[str, str], Any] = {}
+        # Events: kept in memory per session (loaded once), written as tables.
+        self._event_cache: dict[str, dict[str, dict[str, Any]]] = {}
+        self._event_nodes: dict[str, Any] = {}
 
     def _ensure_layout(self) -> Any:
         client = self._client
@@ -328,6 +398,109 @@ class TiledStore:
 
     def utterance_uri(self, session_id: str, utterance_id: str) -> str | None:
         return f"{self._sessions.uri}/{session_id}/utterances/{utterance_id}"
+
+    # Events: one table per received batch under <session>/events/.
+
+    def _events_node(self, session_id: str) -> Any:
+        if session_id in self._event_nodes:
+            return self._event_nodes[session_id]
+        session = self._session(session_id)
+        if "events" not in session:
+            session.create_container("events", metadata={"glossy": {"kind": "events"}})
+        node = session["events"]
+        self._event_nodes[session_id] = node
+        return node
+
+    def _events(self, session_id: str) -> dict[str, dict[str, Any]]:
+        if session_id in self._event_cache:
+            return self._event_cache[session_id]
+        import json
+
+        cache: dict[str, dict[str, Any]] = {}
+        for batch in self._events_node(session_id).values():
+            df = batch.read()
+            for row in df.to_dict("records"):
+                cache[row["event_id"]] = json.loads(row["json"])
+        self._event_cache[session_id] = cache
+        return cache
+
+    def add_events(self, session_id: str, events: list[dict[str, Any]]) -> int:
+        import json
+
+        import pandas as pd
+
+        cache = self._events(session_id)
+        fresh = [e for e in events if e["event_id"] not in cache]
+        # Duplicates inside one batch count once.
+        uniq: dict[str, dict[str, Any]] = {}
+        for e in fresh:
+            uniq.setdefault(e["event_id"], e)
+        if not uniq:
+            return 0
+        rows = list(uniq.values())
+        df = pd.DataFrame(
+            {
+                "event_id": [e["event_id"] for e in rows],
+                "t_ms": [float(e.get("t_ms") or 0.0) for e in rows],
+                "type": [str(e.get("type", "")) for e in rows],
+                "client_id": [str(e.get("client_id") or "") for e in rows],
+                "json": [json.dumps(e) for e in rows],
+            }
+        )
+        node = self._events_node(session_id)
+        node.write_table(df, key=f"b{len(node) + 1:06d}")
+        cache.update(uniq)
+        return len(uniq)
+
+    def list_events(
+        self, session_id: str, t0: float | None = None, t1: float | None = None
+    ) -> list[dict[str, Any]]:
+        evs = [e for e in self._events(session_id).values() if _in_window(e, t0, t1)]
+        return sorted((copy.deepcopy(e) for e in evs), key=lambda e: e.get("t_ms") or 0)
+
+    def put_trace(self, session_id: str, utterance_id: str, samples: list[dict[str, Any]]) -> None:
+        import pandas as pd
+
+        if not samples:
+            return
+        node = self._utterance(session_id, utterance_id)
+        if "trace" in node:
+            return  # traces are written once, with the utterance
+        df = pd.DataFrame(
+            {
+                "t_ms": [float(s["t_ms"]) for s in samples],
+                "x": [float(s["x"]) for s in samples],
+                "y": [float(s["y"]) for s in samples],
+                "item": [str(s.get("item") or "") for s in samples],
+            }
+        )
+        node.write_table(df, key="trace")
+
+    def get_trace(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
+        node = self._utterance(session_id, utterance_id)
+        if "trace" not in node:
+            return []
+        rows = node["trace"].read().to_dict("records")
+        return [{**r, "item": r["item"] or None} for r in rows]
+
+    def add_links(self, session_id: str, utterance_id: str, record: dict[str, Any]) -> int:
+        key = (session_id, utterance_id)
+        if key not in self._link_nodes:
+            node = self._utterance(session_id, utterance_id)
+            if "links" not in node:
+                node.create_container("links", metadata={"glossy": {"kind": "links"}})
+            self._link_nodes[key] = node["links"]
+        ln = self._link_nodes[key]
+        version = len(ln) + 1
+        ln.create_container(f"v{version}", metadata={"glossy": {**record, "version": version}})
+        return version
+
+    def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
+        node = self._utterance(session_id, utterance_id)
+        if "links" not in node:
+            return []
+        out = [_to_plain(n.metadata["glossy"]) for n in node["links"].values()]
+        return sorted(out, key=lambda r: r["version"])
 
 
 def _to_plain(obj: Any) -> Any:

@@ -105,6 +105,64 @@ class MockTranscriberIn(BaseModel):
     absorb_pauses: float | None = None
 
 
+class EventIn(BaseModel):
+    event_id: str
+    type: str
+    t_local_ms: float
+    payload: dict[str, Any] = Field(default_factory=dict)
+    client_id: str | None = None
+
+
+class EventBatch(BaseModel):
+    client_id: str | None = None
+    clock_offset_ms: float | None = Field(
+        default=None, description="Server minus local for the client that made these events"
+    )
+    events: list[EventIn]
+
+
+class TraceIn(BaseModel):
+    client_id: str | None = None
+    clock_offset_ms: float | None = None
+    # [t_local_ms, x, y, item] per sample
+    samples: list[list[Any]] = Field(default_factory=list)
+
+
+def correct_events(batch: EventBatch, session_id: str, now_ms: float) -> list[dict[str, Any]]:
+    off = batch.clock_offset_ms
+    out = []
+    for e in batch.events:
+        out.append(
+            {
+                "event_id": e.event_id,
+                "session_id": session_id,
+                "client_id": e.client_id or batch.client_id,
+                "type": e.type,
+                "t_local_ms": e.t_local_ms,
+                "clock_offset_ms": off,
+                "t_ms": e.t_local_ms + off if off is not None else e.t_local_ms,
+                "clock_corrected": off is not None,
+                "received_ms": now_ms,
+                "payload": e.payload,
+            }
+        )
+    return out
+
+
+def correct_trace(trace: TraceIn) -> list[dict[str, Any]]:
+    off = trace.clock_offset_ms or 0.0
+    return [
+        {
+            "t_ms": float(s[0]) + off,
+            "x": float(s[1]),
+            "y": float(s[2]),
+            "item": s[3] if len(s) > 3 else None,
+        }
+        for s in trace.samples
+        if len(s) >= 3
+    ]
+
+
 class UtteranceMeta(BaseModel):
     """Sent as the JSON form field 'meta' with each upload."""
 
@@ -120,6 +178,10 @@ class UtteranceMeta(BaseModel):
     )
     clock_rtt_ms: float | None = None
     context: dict[str, Any] = Field(default_factory=dict)
+    # Events and pointer trace around the press (Phase 2), possibly from another
+    # device with its own clock offset.
+    events: EventBatch | None = None
+    trace: TraceIn | None = None
 
 
 def current_user(
@@ -334,6 +396,8 @@ def create_app(
             "received_ms": clock.now_ms(),
             "status": "queued",
             "context": m.context,
+            "n_events": len(m.events.events) if m.events else 0,
+            "n_trace": len(m.trace.samples) if m.trace else 0,
         }
         try:
             stored, created = await asyncio.to_thread(
@@ -342,6 +406,13 @@ def create_app(
         except SessionNotFound as e:
             raise HTTPException(404, f"session {session_id} not found") from e
         if created:
+            if m.events and m.events.events:
+                evs = correct_events(m.events, session_id, clock.now_ms())
+                await asyncio.to_thread(store.add_events, session_id, evs)
+            if m.trace and m.trace.samples:
+                await asyncio.to_thread(
+                    store.put_trace, session_id, utterance_id, correct_trace(m.trace)
+                )
             await hub.publish(session_id, {"type": "utterance", "utterance": stored})
             await pipeline.submit(session_id, utterance_id, audio=data, record=stored)
         stored["tiled_uri"] = store.utterance_uri(session_id, utterance_id)
@@ -360,10 +431,52 @@ def create_app(
         try:
             rec = await asyncio.to_thread(store.get_utterance, session_id, utterance_id)
             trs = await asyncio.to_thread(store.get_transcripts, session_id, utterance_id)
+            links = await asyncio.to_thread(store.get_links, session_id, utterance_id)
         except (SessionNotFound, UtteranceNotFound) as e:
             raise HTTPException(404, str(e)) from e
         rec["tiled_uri"] = store.utterance_uri(session_id, utterance_id)
-        return {"utterance": rec, "transcripts": trs}
+        return {"utterance": rec, "transcripts": trs, "links": links}
+
+    @app.get("/sessions/{session_id}/utterances/{utterance_id}/trace")
+    async def get_trace(session_id: str, utterance_id: str, user: User) -> list[dict[str, Any]]:
+        try:
+            return await asyncio.to_thread(store.get_trace, session_id, utterance_id)
+        except (SessionNotFound, UtteranceNotFound) as e:
+            raise HTTPException(404, str(e)) from e
+
+    @app.post("/sessions/{session_id}/utterances/{utterance_id}/ground")
+    async def reground(session_id: str, utterance_id: str, user: User) -> dict[str, Any]:
+        """Run grounding again on the latest transcript, e.g. after late events."""
+        try:
+            return await pipeline.ground(session_id, utterance_id)
+        except (SessionNotFound, UtteranceNotFound) as e:
+            raise HTTPException(404, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(409, str(e)) from e
+
+    # Events
+
+    @app.post("/sessions/{session_id}/events")
+    async def post_events(session_id: str, batch: EventBatch, user: User) -> dict[str, Any]:
+        evs = correct_events(batch, session_id, clock.now_ms())
+        try:
+            new = await asyncio.to_thread(store.add_events, session_id, evs)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+        await hub.publish(session_id, {"type": "events", "n": new})
+        return {"received": len(evs), "new": new}
+
+    @app.get("/sessions/{session_id}/events")
+    async def get_events(
+        session_id: str,
+        user: User,
+        t0: Annotated[float | None, Query()] = None,
+        t1: Annotated[float | None, Query()] = None,
+    ) -> list[dict[str, Any]]:
+        try:
+            return await asyncio.to_thread(store.list_events, session_id, t0, t1)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
 
     @app.get("/sessions/{session_id}/utterances/{utterance_id}/audio")
     async def get_audio(session_id: str, utterance_id: str, user: User) -> Response:

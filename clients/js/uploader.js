@@ -80,7 +80,8 @@ export class Uploader {
   }
 
   // Queue a clip from PushToTalk. Clock data is captured now, at release time.
-  async add(clip) {
+  // extra: {events, trace} from an EventLogger window, attached to the upload.
+  async add(clip, extra = {}) {
     const est = this.clock?.estimate;
     const item = {
       id: clip.id,
@@ -93,6 +94,8 @@ export class Uploader {
       clockOffset: est ? est.offset : null,
       clockRtt: est ? est.rtt : null,
       context: clip.context || {},
+      events: extra.events || null,
+      trace: extra.trace || null,
       attempts: 0,
       queuedAt: Date.now(),
     };
@@ -149,6 +152,8 @@ export class Uploader {
       clock_rtt_ms: item.clockRtt,
       context: item.context,
     };
+    if (item.events) meta.events = item.events;
+    if (item.trace) meta.trace = item.trace;
     const form = new FormData();
     form.append("audio", item.blob, `${item.id}${extFor(item.mime)}`);
     form.append("meta", JSON.stringify(meta));

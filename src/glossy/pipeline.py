@@ -68,6 +68,7 @@ class Pipeline:
     ) -> None:
         self.refine_onsets = refine_onsets
         self.timing_params = timing_params or {}
+        self.grounding_params: dict[str, float] = {}
         self.warmup = warmup
         self.ready = not warmup
         self.store = store
@@ -210,3 +211,38 @@ class Pipeline:
             },
         )
         await self.hub.publish(sid, {"type": "transcript", "utterance": rec, "transcript": record})
+        await self.ground(sid, uid, transcript=record)
+
+    async def ground(
+        self, sid: str, uid: str, transcript: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """Link deictic words to events and pointer trace; store a new links version."""
+        from glossy.grounding import DEFAULTS, ground, links_record
+
+        if transcript is None:
+            trs = await asyncio.to_thread(self.store.get_transcripts, sid, uid)
+            if not trs:
+                raise LookupError(f"utterance {uid} has no transcript yet")
+            transcript = trs[-1]
+        words = transcript.get("words") or []
+        if words and words[0].get("start_server_ms") is not None:
+            t0 = min(w["start_server_ms"] for w in words) - DEFAULTS["before_ms"]
+            t1 = max(w["end_server_ms"] for w in words) + DEFAULTS["after_ms"]
+            events = await asyncio.to_thread(self.store.list_events, sid, t0, t1)
+        else:
+            events = []
+        trace = await asyncio.to_thread(self.store.get_trace, sid, uid)
+        links = ground(words, events, trace, self.grounding_params)
+        record = links_record(links, self.grounding_params)
+        record.update(
+            {
+                "utterance_id": uid,
+                "transcript_version": transcript.get("version"),
+                "n_events": len(events),
+                "n_trace": len(trace),
+                "created_ms": self.clock.now_ms(),
+            }
+        )
+        record["version"] = await asyncio.to_thread(self.store.add_links, sid, uid, record)
+        await self.hub.publish(sid, {"type": "links", "utterance_id": uid, "links": record})
+        return record
