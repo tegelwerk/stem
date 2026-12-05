@@ -26,8 +26,28 @@ def _serve(args: argparse.Namespace) -> int:
         overrides["transcriber"] = args.transcriber
     if args.model:
         overrides["whisper_model"] = args.model
+    if args.tiled_uri:
+        overrides["tiled_uri"] = args.tiled_uri
+    if args.tiled_api_key:
+        overrides["tiled_api_key"] = args.tiled_api_key
     settings = Settings(**overrides)  # type: ignore[arg-type]
-    store = MemoryStore() if args.memory else None
+    store = None
+    if args.memory:
+        store = MemoryStore()
+    else:
+        from glossy.store import TiledStore
+
+        try:
+            store = TiledStore(settings.tiled_uri, settings.tiled_api_key, settings.tiled_root)
+        except Exception as e:  # turn Tiled's traceback into one actionable line
+            msg = str(e).splitlines()[0] if str(e) else type(e).__name__
+            print(f"glossy: cannot use Tiled at {settings.tiled_uri}: {msg}", file=sys.stderr)
+            print(
+                "  set GLOSSY_TILED_URI / GLOSSY_TILED_API_KEY (or --tiled-uri / --tiled-api-key),"
+                " start Tiled, or run with --memory",
+                file=sys.stderr,
+            )
+            return 2
     app = create_app(settings, store=store)
     root = app.state.static_root
     where = f"{root}" if root else "not found (run from the repo or set GLOSSY_STATIC_ROOT)"
@@ -94,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--cert", help="TLS certificate (PEM)")
     s.add_argument("--key", help="TLS private key (PEM)")
     s.add_argument("--memory", action="store_true", help="in-memory store instead of Tiled")
+    s.add_argument("--tiled-uri", help="Tiled server (default: GLOSSY_TILED_URI or :8001)")
+    s.add_argument("--tiled-api-key", help="Tiled API key (default: GLOSSY_TILED_API_KEY)")
     s.add_argument("--mock", action="store_true", help="enable mock clock and /mock endpoints")
     s.add_argument("--mock-clock", help="e.g. offset_ms=250,drift_ppm=100,jitter_ms=5")
     s.add_argument(
