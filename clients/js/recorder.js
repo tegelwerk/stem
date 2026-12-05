@@ -11,6 +11,10 @@
 
 import { localNow } from "./clock.js";
 
+// Bumped on every change to the browser clients; pages show it so a stale
+// cached script is easy to spot.
+export const CLIENT_VERSION = "2026-12-04.4";
+
 const PREFERRED = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 
 export function pickMime(MR = globalThis.MediaRecorder) {
@@ -113,12 +117,13 @@ export class PushToTalk {
   // Space-bar push-to-talk, ignored while typing in a text field.
   bindKey(target = window, contextFn = () => ({})) {
     this._contextFn = contextFn;
-    target.addEventListener("keydown", this._onKeyDown);
-    target.addEventListener("keyup", this._onKeyUp);
+    // Capture phase: runs before any element's own handling of the key.
+    target.addEventListener("keydown", this._onKeyDown, true);
+    target.addEventListener("keyup", this._onKeyUp, true);
     this._keyTarget = target;
     return () => {
-      target.removeEventListener("keydown", this._onKeyDown);
-      target.removeEventListener("keyup", this._onKeyUp);
+      target.removeEventListener("keydown", this._onKeyDown, true);
+      target.removeEventListener("keyup", this._onKeyUp, true);
     };
   }
 
@@ -136,9 +141,13 @@ export class PushToTalk {
     };
   }
 
+  // Only text entry keeps the space bar; buttons, radios and checkboxes do not.
   _typing(e) {
     const t = e.target;
-    return t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+    if (!t) return false;
+    if (t.isContentEditable || t.tagName === "TEXTAREA" || t.tagName === "SELECT") return true;
+    if (t.tagName === "INPUT") return !["radio", "checkbox", "button", "submit", "range", "color"].includes(t.type);
+    return false;
   }
 
   _onKeyDown(e) {

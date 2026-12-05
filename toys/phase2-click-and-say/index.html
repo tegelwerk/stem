@@ -6,6 +6,7 @@
 <title>GLOSSY · Phase 2 · Click and say</title>
 <style>
   :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
+  html, body { overflow-anchor: none; }
   body { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
   h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 8px; }
   .sub { color: var(--quiet); font-size: 13px; margin-bottom: 14px; }
@@ -54,6 +55,7 @@
   <button class="secondary" id="applyPtr">Apply</button></span>
 </fieldset>
 
+<div id="guide" style="display:none;margin:0 0 8px;padding:12px;border:2px solid var(--accent);border-radius:8px;font-size:16px"></div>
 <canvas id="board" width="900" height="380"></canvas>
 <button id="ptt" disabled>Open a session first</button>
 
@@ -65,7 +67,6 @@
   <span id="progress" style="font-size:12px;color:var(--quiet)"></span>
   <div style="margin-top:8px"><button class="secondary" id="guidedBtn">Guided test with your voice and mouse</button>
     <label style="margin-left:8px">Prompts <input type="number" id="nGuided" value="20"></label></div>
-  <div id="guide" style="display:none;margin-top:10px;padding:12px;border:2px solid var(--accent);border-radius:8px;font-size:16px"></div>
   <div id="score" style="margin-top:8px"></div>
 </fieldset>
 
@@ -76,12 +77,13 @@
 <script type="module">
 import { ClockSync, localNow } from "../../clients/js/clock.js";
 import { skewedNow, mockMicrophone } from "../../clients/js/mock.js";
-import { PushToTalk } from "../../clients/js/recorder.js";
+import { PushToTalk, CLIENT_VERSION } from "../../clients/js/recorder.js";
 import { Uploader, MemoryStorage, IndexedDBStorage } from "../../clients/js/uploader.js";
 import { ResultStream } from "../../clients/js/stream.js";
 import { EventLogger } from "../../clients/js/events.js";
 
 const $ = (id) => document.getElementById(id);
+document.querySelector(".sub").insertAdjacentHTML("beforeend", ` <span style="color:#a3a29b">· client ${CLIENT_VERSION}</span>`);
 const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
 $("base").value = location.origin;
 const params = new URLSearchParams(location.search);
@@ -414,6 +416,7 @@ async function startGuided() {
   guided = { steps: makeScenario(+$("nGuided").value, Date.now() % 1000), i: 0 };
   $("guide").style.display = "block";
   showGuide();
+  $("guide").scrollIntoView({ block: "start", behavior: "smooth" });
 }
 
 ptt.on("clip", () => {
