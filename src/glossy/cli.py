@@ -15,7 +15,7 @@ def _serve(args: argparse.Namespace) -> int:
 
     from glossy.api.app import create_app
     from glossy.config import Settings
-    from glossy.store import MemoryStore
+    from glossy.store import MemoryStore, Store
 
     overrides: dict[str, object] = {}
     if args.mock:
@@ -31,7 +31,7 @@ def _serve(args: argparse.Namespace) -> int:
     if args.tiled_api_key:
         overrides["tiled_api_key"] = args.tiled_api_key
     settings = Settings(**overrides)  # type: ignore[arg-type]
-    store = None
+    store: Store
     if args.memory:
         store = MemoryStore()
     else:
