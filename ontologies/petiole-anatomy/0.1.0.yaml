@@ -1,0 +1,515 @@
+# GLOSSY ontology: petiole anatomy, for voice annotation of petiole micro-CT.
+#
+# Terms are cross-referenced to the Plant Ontology (PO), and where PO has no
+# term to the Gene Ontology (GO) or ChEBI. Every cross-reference below was
+# checked against EMBL-EBI's Ontology Lookup Service on 2026-12-05 (label,
+# parents, not obsolete) against PO release 2026-01-09. Terms with no
+# cross-reference are GLOSSY-local and say why.
+#
+# Fields per term
+#   id         local id, used in GLOSSY records
+#   label      preferred label (the PO label where the term is PO's)
+#   xref       ontology CURIE, or null for local terms
+#   level      organ | tissue | cell | structure | substance | space | artifact | context
+#   parents    local ids of broader terms in this file
+#   spoken     forms a person says; correct spellings, fed to the transcription prompt
+#   misheard   forms the transcriber has produced or is likely to produce; used
+#              only for fuzzy matching, never fed to the prompt
+#   core       true: listed in the transcription prompt
+#   note       anything a reviewer of this file needs to know
+
+schema: glossy/ontology/0.1
+name: petiole-anatomy
+version: 0.1.0
+title: Petiole anatomy for voice annotation of micro-CT
+description: >
+  Tissues, cell types and structures of a dicot leaf petiole (written with
+  grapevine petioles in mind), plus the context and artifact labels needed to
+  annotate micro-CT volumes. Fine cell-type terms are kept for completeness
+  even where they are below micro-CT resolution; mark them core when a
+  dataset resolves them.
+sources:
+  - prefix: PO
+    name: Plant Ontology
+    release: http://purl.obolibrary.org/obo/po/releases/2026-01-09/po.owl
+    license: CC BY 4.0
+    homepage: https://planteome.org
+  - prefix: GO
+    name: Gene Ontology
+    license: CC BY 4.0
+  - prefix: CHEBI
+    name: Chemical Entities of Biological Interest
+    license: CC BY 4.0
+verified:
+  date: "2026-12-05"
+  method: EMBL-EBI Ontology Lookup Service, label, parents and obsolete flag for every xref
+
+terms:
+  # ---- organ ---------------------------------------------------------------
+  - id: petiole
+    label: petiole
+    xref: PO:0020038
+    level: organ
+    parents: []
+    spoken: [petiole, leaf stalk, stalk]
+    misheard: [petty ole, petiol, pet iole]
+    core: true
+
+  # ---- dermal ----------------------------------------------------------------
+  - id: epidermis
+    label: petiole epidermis
+    xref: PO:0000051
+    level: tissue
+    parents: [petiole]
+    spoken: [epidermis, epidermal layer, outer layer, skin]
+    misheard: [epi dermis, epidermus]
+    core: true
+  - id: cuticle
+    label: plant cuticle
+    xref: PO:0000022
+    level: substance
+    parents: [epidermis]
+    spoken: [cuticle, cuticular layer]
+    misheard: [cute ical, cuticule]
+    core: true
+  - id: trichome
+    label: trichome
+    xref: PO:0000282
+    level: structure
+    parents: [epidermis]
+    spoken: [trichome, trichomes, hair, hairs, leaf hair]
+    misheard: [try comb, tri comb, trike ohm, tricome]
+    core: true
+  - id: stomatal_complex
+    label: petiole stomatal complex
+    xref: PO:0025189
+    level: structure
+    parents: [epidermis]
+    spoken: [stoma, stomata, stomatal complex, pore]
+    misheard: [stoma ta, stomada]
+    core: false
+
+  # ---- ground tissue ---------------------------------------------------------
+  - id: collenchyma
+    label: collenchyma
+    xref: PO:0005423
+    level: tissue
+    parents: [cortex]
+    spoken: [collenchyma, collenchyma cells]
+    misheard: [colon kyma, collen kyma, collin kyma, colin kima, kollenchyma]
+    core: true
+    note: In PO a portion of ground tissue; placed under cortex here because that is where it sits in a petiole.
+  - id: cortex
+    label: petiole cortex
+    xref: PO:0000053
+    level: tissue
+    parents: [petiole]
+    spoken: [cortex, cortical tissue, cortical parenchyma]
+    misheard: [core tex, cortecs]
+    core: true
+  - id: hypodermis
+    label: hypodermis
+    xref: PO:0005051
+    level: tissue
+    parents: [cortex]
+    spoken: [hypodermis, hypodermal layer]
+    misheard: [hypo dermis]
+    core: false
+  - id: endodermis
+    label: endodermis
+    xref: PO:0000252
+    level: tissue
+    parents: [cortex]
+    spoken: [endodermis, starch sheath]
+    misheard: [endo dermis]
+    core: false
+  - id: parenchyma
+    label: petiole parenchyma
+    xref: PO:0006066
+    level: tissue
+    parents: [petiole]
+    spoken: [parenchyma, parenchyma cells, ground parenchyma, ground tissue]
+    misheard: [paren kyma, parin kyma, paranchyma, perenchyma]
+    core: true
+  - id: pith
+    label: pith
+    xref: PO:0006109
+    level: tissue
+    parents: [parenchyma]
+    spoken: [pith, medulla, pith parenchyma, center]
+    misheard: [piff]
+    core: true
+  - id: aerenchyma
+    label: aerenchyma
+    xref: PO:0005702
+    level: tissue
+    parents: [parenchyma]
+    spoken: [aerenchyma]
+    misheard: [air enchyma, aeren kyma]
+    core: false
+  - id: sclerenchyma
+    label: sclerenchyma
+    xref: PO:0005427
+    level: tissue
+    parents: [petiole]
+    spoken: [sclerenchyma, sclerenchyma cap, fiber cap, fibre cap, bundle cap]
+    misheard: [sclera kyma, skleren kyma, scler enchyma]
+    core: true
+    note: Fiber caps over the phloem of each bundle are labelled sclerenchyma (or fiber when individual fibers are meant).
+  - id: fiber
+    label: plant fiber cell
+    xref: PO:0025407
+    level: cell
+    parents: [sclerenchyma]
+    spoken: [fiber, fibers, fibre, fibres, phloem fibers]
+    misheard: [fiver, fibres]
+    core: true
+  - id: sclereid
+    label: sclerid cell
+    xref: PO:0025418
+    level: cell
+    parents: [sclerenchyma]
+    spoken: [sclereid, sclereids, stone cell]
+    misheard: [sclera id, sclerid]
+    core: false
+
+  # ---- vascular ----------------------------------------------------------------
+  - id: vascular_system
+    label: petiole vascular system
+    xref: PO:0000052
+    level: tissue
+    parents: [petiole]
+    spoken: [vascular system, vasculature, vascular ring]
+    misheard: []
+    core: false
+  - id: vascular_bundle
+    label: petiole vascular bundle
+    xref: PO:0025434
+    level: structure
+    parents: [vascular_system]
+    spoken: [vascular bundle, bundle, bundles, vein]
+    misheard: [vascular bundel]
+    core: true
+  - id: xylem
+    label: xylem
+    xref: PO:0005352
+    level: tissue
+    parents: [vascular_bundle]
+    spoken: [xylem]
+    misheard: [zylem, zylum, xylum, sylum, zyle m, xy lem, silem]
+    core: true
+  - id: primary_xylem
+    label: primary xylem
+    xref: PO:0005849
+    level: tissue
+    parents: [xylem]
+    spoken: [primary xylem]
+    misheard: [primary zylem]
+    core: false
+  - id: protoxylem
+    label: protoxylem
+    xref: PO:0000272
+    level: tissue
+    parents: [primary_xylem]
+    spoken: [protoxylem]
+    misheard: [proto zylem, proto xylem]
+    core: false
+  - id: metaxylem
+    label: metaxylem
+    xref: PO:0000372
+    level: tissue
+    parents: [primary_xylem]
+    spoken: [metaxylem]
+    misheard: [meta zylem, meta xylem]
+    core: false
+  - id: secondary_xylem
+    label: secondary xylem
+    xref: PO:0005848
+    level: tissue
+    parents: [xylem]
+    spoken: [secondary xylem]
+    misheard: [secondary zylem]
+    core: false
+  - id: xylem_vessel
+    label: xylem vessel
+    xref: PO:0025417
+    level: structure
+    parents: [xylem]
+    spoken: [vessel, vessels, xylem vessel, xylem vessels, conduit]
+    misheard: [vassal, vessle, zylem vessel, zylem vessels]
+    core: true
+  - id: vessel_member
+    label: xylem vessel member
+    xref: PO:0002003
+    level: cell
+    parents: [xylem_vessel]
+    spoken: [vessel element, vessel member]
+    misheard: []
+    core: false
+  - id: tracheid
+    label: tracheid
+    xref: PO:0000301
+    level: cell
+    parents: [xylem]
+    spoken: [tracheid, tracheids]
+    misheard: [tracky id, trachea id]
+    core: false
+  - id: ray
+    label: ray system
+    xref: PO:0025411
+    level: tissue
+    parents: [vascular_system]
+    spoken: [ray, rays, ray parenchyma]
+    misheard: []
+    core: false
+  - id: phloem
+    label: phloem
+    xref: PO:0005417
+    level: tissue
+    parents: [vascular_bundle]
+    spoken: [phloem]
+    misheard: [flo-am, flo am, floam, flo em, flow em, flowem, phlo em, flome, flom, phlom]
+    core: true
+    note: Heard as "Flo-Am" in every Phase 1 benchmark run on the Mac (mlx-whisper large-v3-turbo).
+  - id: primary_phloem
+    label: primary phloem
+    xref: PO:0006075
+    level: tissue
+    parents: [phloem]
+    spoken: [primary phloem]
+    misheard: [primary flo-am, primary flo em]
+    core: false
+  - id: secondary_phloem
+    label: secondary phloem
+    xref: PO:0005043
+    level: tissue
+    parents: [phloem]
+    spoken: [secondary phloem]
+    misheard: [secondary flo-am, secondary flo em]
+    core: false
+  - id: sieve_tube
+    label: sieve tube
+    xref: PO:0025416
+    level: structure
+    parents: [phloem]
+    spoken: [sieve tube, sieve tubes]
+    misheard: [sleeve tube, sieve to]
+    core: false
+  - id: sieve_tube_element
+    label: sieve tube element
+    xref: PO:0000289
+    level: cell
+    parents: [sieve_tube]
+    spoken: [sieve tube element, sieve element]
+    misheard: []
+    core: false
+  - id: companion_cell
+    label: companion cell
+    xref: PO:0000071
+    level: cell
+    parents: [phloem]
+    spoken: [companion cell, companion cells]
+    misheard: []
+    core: false
+  - id: phloem_parenchyma
+    label: phloem parenchyma cell
+    xref: PO:0025627
+    level: cell
+    parents: [phloem]
+    spoken: [phloem parenchyma]
+    misheard: [flo-am parenchyma]
+    core: false
+  - id: vascular_cambium
+    label: vascular cambium
+    xref: PO:0005598
+    level: tissue
+    parents: [vascular_bundle]
+    spoken: [cambium, vascular cambium, cambial zone]
+    misheard: [cam bium, kambium, cambian]
+    core: true
+  - id: fascicular_cambium
+    label: fascicular cambium
+    xref: PO:0006200
+    level: tissue
+    parents: [vascular_cambium]
+    spoken: [fascicular cambium]
+    misheard: []
+    core: false
+  - id: interfascicular_cambium
+    label: interfascicular cambium
+    xref: PO:0006201
+    level: tissue
+    parents: [vascular_cambium]
+    spoken: [interfascicular cambium]
+    misheard: []
+    core: false
+
+  # ---- special cells and contents ----------------------------------------------
+  - id: idioblast
+    label: idioblast
+    xref: PO:0000283
+    level: cell
+    parents: [petiole]
+    spoken: [idioblast, idioblasts, crystal cell]
+    misheard: [idio blast, ideal blast, idea blast]
+    core: true
+  - id: secretory_tissue
+    label: portion of secretory tissue
+    xref: PO:0005656
+    level: tissue
+    parents: [petiole]
+    spoken: [secretory tissue, secretory cell, mucilage cell, mucilage duct, tannin cell]
+    misheard: []
+    core: false
+    note: PO has no separate mucilage or tannin cell term; both are filed here.
+  - id: raphide
+    label: raphide crystal
+    xref: null
+    level: substance
+    parents: [idioblast]
+    spoken: [raphide, raphides, needle crystals, raphide bundle]
+    misheard: [raffide, raffides, raffide bundle, ray fides, raf ides]
+    core: true
+    note: No PO or GO term. Calcium oxalate (CHEBI:60579) needle crystals in an idioblast.
+    related: [CHEBI:60579]
+  - id: druse
+    label: druse crystal
+    xref: null
+    level: substance
+    parents: [idioblast]
+    spoken: [druse, druses, crystal cluster, star crystal]
+    misheard: [druze, drews, drooz, druise]
+    core: true
+    note: No PO or GO term. Calcium oxalate (CHEBI:60579) crystal aggregate.
+    related: [CHEBI:60579]
+  - id: crystal
+    label: calcium oxalate crystal
+    xref: null
+    level: substance
+    parents: [idioblast]
+    spoken: [crystal, crystals, calcium oxalate]
+    misheard: []
+    core: false
+    note: Use when the crystal form is not identified. Substance is CHEBI:60579.
+    related: [CHEBI:60579]
+  - id: starch_grain
+    label: starch grain
+    xref: GO:0043036
+    level: structure
+    parents: [parenchyma]
+    spoken: [starch grain, starch grains, starch, amyloplast]
+    misheard: []
+    core: false
+  - id: tylosis
+    label: tylosis
+    xref: null
+    level: structure
+    parents: [xylem_vessel]
+    spoken: [tylosis, tyloses, vessel occlusion, occlusion, plug]
+    misheard: [tie low sis, tie loses, tylo sis, tie lowsees, tilosis]
+    core: true
+    note: No PO or GO term found. An outgrowth of a parenchyma cell into a vessel lumen; relevant to vessel occlusion in grapevine.
+  - id: intercellular_space
+    label: intercellular space
+    xref: PO:0025379
+    level: space
+    parents: [petiole]
+    spoken: [intercellular space, air space, air spaces, gap between cells]
+    misheard: []
+    core: true
+
+  # ---- context and artifacts (GLOSSY-local) ---------------------------------------
+  - id: background
+    label: background
+    xref: null
+    level: context
+    parents: []
+    spoken: [background, outside, nothing]
+    misheard: []
+    core: true
+    note: Everything outside the sample.
+  - id: mounting_medium
+    label: mounting medium
+    xref: null
+    level: context
+    parents: [background]
+    spoken: [mounting medium, embedding, resin, wax, holder, tape]
+    misheard: []
+    core: false
+    note: Sample preparation, not anatomy.
+  - id: crack
+    label: crack
+    xref: null
+    level: artifact
+    parents: []
+    spoken: [crack, tear, split, fracture]
+    misheard: []
+    core: true
+    note: Preparation damage, not anatomy.
+  - id: ring_artifact
+    label: ring artifact
+    xref: null
+    level: artifact
+    parents: []
+    spoken: [ring artifact, ring, rings]
+    misheard: []
+    core: true
+    note: Reconstruction artifact of the CT, not anatomy.
+  - id: streak_artifact
+    label: streak artifact
+    xref: null
+    level: artifact
+    parents: []
+    spoken: [streak, streaks, beam hardening, motion artifact, blur]
+    misheard: []
+    core: false
+    note: Reconstruction or motion artifact of the CT, not anatomy.
+  - id: unknown
+    label: unknown
+    xref: null
+    level: context
+    parents: []
+    spoken: [unknown, not sure, no idea, unclear]
+    misheard: []
+    core: false
+    note: An explicit "I don't know"; kept so uncertain regions are recorded rather than skipped.
+
+qualifiers:
+  confidence:
+    definitely: [definitely, clearly, certainly, for sure]
+    probably: [probably, likely, most likely, I think]
+    possibly: [maybe, possibly, might be, could be, perhaps]
+  state:
+    damaged: [damaged, broken, torn]
+    collapsed: [collapsed, crushed, squashed]
+    occluded: [occluded, blocked, plugged, filled]
+    empty: [empty, hollow, open]
+    partial: [partial, partly, part of, cut off]
+  scope:
+    instance: [this one, only this, just this]
+    all: [all of these, all of them, every one, all]
+
+commands:
+  - name: label
+    patterns: ["label {selection} as {term}", "{selection} is {term}", "{selection} are {term}", "call {selection} {term}", "mark {selection} as {term}"]
+  - name: same_again
+    patterns: ["another one", "same again", "and this one", "same here"]
+  - name: merge
+    patterns: ["merge {selection} with {selection}", "merge these", "join {selection} and {selection}"]
+  - name: split
+    patterns: ["split {selection}", "split this"]
+  - name: unlabel
+    patterns: ["remove label", "delete that", "unlabel {selection}", "that's wrong"]
+  - name: undo
+    patterns: ["undo", "go back", "scratch that"]
+
+output_schema:
+  type: object
+  required: [term]
+  properties:
+    term: {type: string, description: "a term id from this ontology"}
+    confidence: {enum: [definitely, probably, possibly]}
+    state: {type: array, items: {enum: [damaged, collapsed, occluded, empty, partial]}}
+    scope: {enum: [instance, all]}
+    command: {enum: [label, same_again, merge, split, unlabel, undo]}
+    deictic_index: {type: integer, description: "which this/that/these in the utterance the term applies to"}

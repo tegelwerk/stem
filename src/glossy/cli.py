@@ -136,6 +136,33 @@ def _diagnose(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ontology(args: argparse.Namespace) -> int:
+    import yaml
+
+    from glossy import ontology as ont
+
+    if args.action == "validate":
+        errs = ont.validate(yaml.safe_load(Path(args.file).read_text()))
+        if errs:
+            for e in errs:
+                print(f"  {e}")
+            print(f"{args.file}: {len(errs)} problem(s)")
+            return 1
+        o = ont.load(args.file)
+        xref = sum(1 for t in o.terms.values() if t.xref)
+        core = sum(1 for t in o.terms.values() if t.core)
+        print(f"{o.key}: {len(o.terms)} terms ({xref} cross-referenced, {core} core), OK")
+        return 0
+    o = ont.load(args.file)
+    if args.action == "prompt":
+        print(ont.transcription_prompt(o))
+    elif args.action == "match":
+        for m in ont.find_terms(o, args.text):
+            t = o.terms[m.term]
+            print(f"{m.form!r:28s} -> {t.label} ({t.xref or 'local'})  [{m.method} {m.score:.2f}]")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="glossy")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -179,6 +206,12 @@ def main(argv: list[str] | None = None) -> int:
             b.add_argument("--out", help="calibration file (default ~/.glossy/calibration.json)")
             b.add_argument("--dry-run", action="store_true", help="report, do not save")
         b.set_defaults(func=fn)
+
+    o = sub.add_parser("ontology", help="check an ontology file, show its prompt, or match text")
+    o.add_argument("action", choices=["validate", "prompt", "match"])
+    o.add_argument("file", help="ontology YAML file")
+    o.add_argument("text", nargs="?", default="", help="text to match (for 'match')")
+    o.set_defaults(func=_ontology)
 
     d = sub.add_parser("diagnose", help="explain grounding misses in a guided or scripted test")
     d.add_argument("--base", default="http://127.0.0.1:8443")
