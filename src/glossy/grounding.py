@@ -57,6 +57,9 @@ class Link:
     x: float | None = None
     y: float | None = None
     candidates: list[dict[str, Any]] = field(default_factory=list)
+    event_type: str | None = (
+        None  # for method "click": the explicit event's type (click, select, ...)
+    )
 
 
 def _clean(w: str) -> str:
@@ -223,8 +226,8 @@ def ground(
             if s - p["before_ms"] <= ev["t_ms"] <= e + p["after_ms"]:
                 pl = ev.get("payload") or {}
                 cands.append(
-                    {"method": "click", "event_id": ev.get("event_id"), "item": pl.get("item"),
-                     "gap_ms": ev["t_ms"] - s}
+                    {"method": "click", "event_type": ev.get("type"), "event_id": ev.get("event_id"),
+                     "item": pl.get("item"), "gap_ms": ev["t_ms"] - s}
                 )  # fmt: skip
         for d in rests:
             if d["t1"] >= s - p["dwell_before_ms"] and d["t0"] <= e + p["dwell_after_ms"]:
@@ -251,7 +254,8 @@ def ground(
             gap = ev["t_ms"] - s
             links.append(
                 Link(wi, w["word"], s, e, "click", pl.get("item"), gap,
-                     round(math.exp(-abs(gap) / 1000.0), 3), ev.get("event_id"), pl.get("x"), pl.get("y"), cands)
+                     round(math.exp(-abs(gap) / 1000.0), 3), ev.get("event_id"), pl.get("x"), pl.get("y"), cands,
+                     ev.get("type"))
             )  # fmt: skip
             continue
         dwell_c = [c for c in cands if c["method"] == "dwell"]

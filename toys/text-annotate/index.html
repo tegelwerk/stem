@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GLOSSY · annotate text</title>
+<style>
+  :root { --ink: #1d2230; --muted: #667085; --rule: #d0d5dd; --bg: #fafaf7; }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 24px; max-width: 980px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 12px; }
+  label { margin-right: 10px; font-size: 13px; }
+  input[type=text] { font: inherit; font-size: 13px; padding: 3px 6px; }
+  #doc { background: white; border: 1px solid var(--rule); border-radius: 8px; padding: 6px 22px; font: 17px/1.7 Georgia, serif; }
+  #ptt { font: inherit; font-size: 16px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--rule); background: white; margin: 12px 0; }
+  #ptt.rec { background: #c2410c; color: white; }
+  ::highlight(glossy-hover) { background-color: #fde68a; }
+  ::highlight(glossy-link) { background-color: #bfdbfe; }
+  ::highlight(glossy-widened) { background-color: #ddd6fe; }
+  .row { border-top: 1px solid var(--rule); padding: 8px 0; font-size: 14px; }
+  .row .said { font-weight: 600; } .row .meta { color: var(--muted); font-size: 12px; }
+  pre { background: #f2f4f7; border-radius: 6px; padding: 8px; font-size: 12px; white-space: pre-wrap; max-height: 260px; overflow: auto; }
+  #log { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Annotate text by voice</h1>
+<p class="sub">Hold space (or the button) and talk while you rest the pointer on a word, click it, or select a passage. "This" or "these" in what you say is linked to the text you were on. "This sentence" or "this paragraph" widens the link to that unit.</p>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label>Server <input type="text" id="base" size="28"></label>
+  <label>Token <input type="text" id="token" value="dev" size="6"></label>
+  <label><input type="radio" name="src" value="mic" checked> microphone</label>
+  <label><input type="radio" name="src" value="mock"> mock speech:</label>
+  <input type="text" id="mockLine" value="this word is the key term" size="28">
+  <button id="open">Open session</button> <span id="sessionInfo" class="sub"></span>
+</fieldset>
+
+<article id="doc" data-glossy-uri="glossy://toys/text-annotate/petiole-notes">
+  <p>The petiole joins the leaf blade to the stem. In grapevine it carries a ring of collateral vascular bundles, each with phloem toward the outside and xylem toward the centre, separated by a thin cambium.</p>
+  <p>A cap of sclerenchyma fibers sits outside the phloem of most bundles. Between the bundles, the cortex is parenchyma with scattered idioblasts holding raphides or druses of calcium oxalate.</p>
+  <p>Under the epidermis lies a band of collenchyma, thicker at the ridges. The pith at the centre is large-celled parenchyma, and in older petioles some xylem vessels are blocked by tyloses.</p>
+</article>
+
+<button id="ptt" disabled>Open a session first</button>
+
+<h2>Annotations</h2>
+<div id="rows"></div>
+<h2>Web Annotation export (last utterance)</h2>
+<pre id="export">nothing yet</pre>
+<div id="log"></div>
+
+<script type="module">
+import { ClockSync } from "../../clients/js/clock.js";
+import { mockMicrophone } from "../../clients/js/mock.js";
+import { PushToTalk } from "../../clients/js/recorder.js";
+import { Uploader, MemoryStorage } from "../../clients/js/uploader.js";
+import { ResultStream } from "../../clients/js/stream.js";
+import { EventLogger } from "../../clients/js/events.js";
+import { TextSurface, linkTarget, parseItem } from "../../clients/js/text.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
+$("base").value = location.origin;
+
+const surface = new TextSurface($("doc"));
+const hl = globalThis.CSS?.highlights;
+const paint = (name, spans) => {
+  if (!hl) return;
+  const ranges = spans.map(({ start, end }) => surface.rangeFor(start, end)).filter(Boolean);
+  ranges.length ? hl.set(name, new Highlight(...ranges)) : hl.delete(name);
+};
+if (!hl) log("this browser has no CSS highlight API; links still appear below");
+
+let session, clock, uploader, stream, logger, mock = null, pressAt = 0;
+const rows = new Map();
+const linked = [], widened = [];
+const ptt = new PushToTalk({ keepStream: true });
+
+// Hover feedback: the word GLOSSY would ground to right now.
+$("doc").addEventListener("pointermove", (e) => {
+  const r = $("doc").getBoundingClientRect();
+  const w = surface.wordAt(e.clientX - r.left, e.clientY - r.top);
+  paint("glossy-hover", w ? [w] : []);
+});
+$("doc").addEventListener("pointerleave", () => paint("glossy-hover", []));
+
+function pressContext() {
+  pressAt = logger.now();
+  if (document.querySelector("input[name=src]:checked").value !== "mock") return {};
+  mock = mockMicrophone($("mockLine").value);
+  ptt.stream = mock.stream;
+  return { mock_script: JSON.stringify({ text: $("mockLine").value, words: mock.script.words, mock: true }) };
+}
+
+ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
+ptt.on("error", (e) => log(`recorder: ${e.name || e}`));
+ptt.on("clip", (clip) => {
+  $("ptt").classList.remove("rec"); $("ptt").textContent = "Hold to talk (or hold space)";
+  if (mock) { const m = mock; setTimeout(() => m.stop(), 300); mock = null; ptt.stream = null; }
+  const t0 = pressAt - 1500, t1 = logger.now();
+  rows.set(clip.id, { status: "sending" }); render(clip.id);
+  setTimeout(() => uploader.add(clip, logger.window(t0, t1 + 600)), 650);
+});
+
+function render(id) {
+  const row = rows.get(id);
+  let el = document.getElementById(`row-${id}`);
+  if (!el) { el = document.createElement("div"); el.className = "row"; el.id = `row-${id}`; $("rows").prepend(el); }
+  const said = row.transcript ? row.transcript.text : "…";
+  const anns = (row.targets || []).map((t) =>
+    `<div>“${t.word}” → <b>${t.selector[1].exact.replace(/</g, "&lt;")}</b> <span class="meta">(${t.method}, ${t.unit})</span></div>`).join("");
+  el.innerHTML = `<div class="said">${said}</div>${anns || `<div class="meta">${row.status}</div>`}`;
+}
+
+function exportAnnotations(row) {
+  const body = { type: "TextualBody", value: row.transcript.text, purpose: "commenting" };
+  return row.targets.map((t, k) => ({
+    "@context": "http://www.w3.org/ns/anno.jsonld",
+    id: `urn:glossy:${row.utterance.utterance_id}:${k}`,
+    type: "Annotation",
+    motivation: "commenting",
+    created: new Date().toISOString(),
+    body,
+    target: { source: surface.source, selector: t.selector },
+    "glossy:link": { word: t.word, word_index: t.word_index, method: t.method, unit: t.unit },
+  }));
+}
+
+$("open").onclick = async () => {
+  const base = $("base").value, token = $("token").value;
+  const r = await fetch(`${base}/sessions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "text annotate", metadata: { toy: "text-annotate", source: surface.source, text: surface.text } }) });
+  session = await r.json();
+  $("sessionInfo").textContent = `session ${session.session_id}`;
+  clock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
+  await clock.measure(); clock.start();
+  logger = new EventLogger({ clientId: "pointer", clock, hitTest: surface.hitTest(), baseUrl: base, sessionId: session.session_id, token }).start();
+  logger.bind($("doc"));
+  surface.bindSelection(logger);
+  logger.onEvent((ev) => { if (ev.type === "select") log(`selected “${ev.payload.text}”`); });
+  uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "microphone", clock, storage: new MemoryStorage(), minBackoffMs: 300 });
+  stream = new ResultStream({ baseUrl: base, sessionId: session.session_id, token }).connect();
+  stream.on((m) => {
+    if (m.type === "transcript") {
+      const row = rows.get(m.utterance.utterance_id) || rows.set(m.utterance.utterance_id, {}).get(m.utterance.utterance_id);
+      Object.assign(row, { transcript: m.transcript, utterance: m.utterance, status: "grounding" }); render(m.utterance.utterance_id);
+    }
+    if (m.type === "links") {
+      const row = rows.get(m.utterance_id) || rows.set(m.utterance_id, {}).get(m.utterance_id);
+      const words = row.transcript?.words || [];
+      row.targets = m.links.links.filter((l) => parseItem(l.item)).map((l) => ({
+        ...linkTarget(surface.text, l, words, surface.source), word: l.word, word_index: l.word_index, method: l.event_type || l.method,
+      }));
+      row.status = row.targets.length ? "done" : "no text linked (say “this” while pointing)";
+      for (const t of row.targets) {
+        const span = { start: t.selector[0].start, end: t.selector[0].end };
+        (t.unit === "span" ? linked : widened).push(span);
+      }
+      paint("glossy-link", linked); paint("glossy-widened", widened);
+      if (row.targets.length) $("export").textContent = JSON.stringify(exportAnnotations(row), null, 1);
+      render(m.utterance_id);
+    }
+  });
+  ptt.bindKey(window, pressContext);
+  ptt.bindButton($("ptt"), pressContext);
+  $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space)";
+  log(`session ${session.session_id} opened; ${surface.words.length} words indexed`);
+};
+</script>
+</body>
+</html>

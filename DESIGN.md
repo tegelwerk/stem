@@ -123,6 +123,7 @@ A pointer position is useful only if it says which data item it touched and wher
 | World | physical units (nm, um, cm-1) | layer transforms | (12.3, 4.1, 8.0) um |
 | Index | array index, fractional, level 0 | Tiled array node | (812.4, 270.9, 528) |
 | Item | segment, peak, object | Tiled label array or table | segment 204 |
+| Text span | characters of a page's text | `TextSurface` index, exported as Web Annotation selectors | `t:120-151` (docs/TEXT.md) |
 
 - **Layer declaration.** For every layer on screen the application declares Tiled URI, kind, shape, index-to-world transform (scale and translation, as in OME-NGFF), units, displayed pyramid level, and segmentation version for label layers.
 - **View transform.** The application exposes `screenToWorld(x, y)`. A 2D view returns a point; a 3D view returns a ray plus the pick hit when it has one; a spectrum view returns the x-axis value.
