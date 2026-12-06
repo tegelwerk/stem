@@ -257,6 +257,9 @@ class Pipeline:
             trace = [x for x in trace if x["t_ms"] >= floor]
         links = ground(words, events, trace, self.grounding_params)
         record = links_record(links, self.grounding_params)
+        from glossy.clauses import segment
+
+        record["clauses"] = segment(words, record["links"])
         record.update(
             {
                 "not_before_ms": floor,

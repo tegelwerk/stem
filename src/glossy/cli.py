@@ -194,12 +194,12 @@ def _latex(args: argparse.Namespace) -> int:
     results: list[dict[str, object]] = []
     pending: dict[str, str] = {}
     for r in reqs:
-        sp = lx.locate(
-            tex_dir, r.quote, r.prefix, r.suffix, pdf=pdf, page=r.page, point=r.point,
-            read=lambda f: pending.get(f) or Path(f).read_text(),
-        )  # fmt: skip
+        sp = lx.locate_request(
+            tex_dir, r, pdf, read=lambda f: pending.get(f) or Path(f).read_text()
+        )
         if not sp:
-            print(f"-- not found in the source: {r.quote[:60]!r}")
+            what = r.quote[:60] if r.quote else f"{r.kind} {r.figure or ''} on p{r.page}"
+            print(f"-- not found in the source: {what!r}")
             continue
         where = f"{Path(sp.file).name}:{sp.line_start}-{sp.line_end} [{sp.method} {sp.score}]"
         print(f"-- {r.instruction!r}\n   {where} {sp.text[:70]!r}")
@@ -207,7 +207,7 @@ def _latex(args: argparse.Namespace) -> int:
             results.append({"request": r.instruction, "span": vars(sp)})
             continue
         src = pending.get(sp.file) or Path(sp.file).read_text()
-        p = lx.propose(src, sp, r.instruction, complete)
+        p = lx.propose(src, sp, r.instruction, complete, kind=r.kind, utterance=r.utterance)
         if p.error:
             print(f"   not applied: {p.error}")
         elif p.diff:

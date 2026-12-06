@@ -39,3 +39,13 @@ glossy/
   toys/                   one toy application per phase
   tests/
 ```
+
+## Side branches (outside the phase sequence)
+
+Built on the Phase 2 grounding, ahead of Phase 3; each has its own doc:
+
+- **Accessibility bridge** (docs/ACCESSIBILITY.md): roles and accessible names as a route into the contract.
+- **Text and PDF annotation** (docs/TEXT.md): words, selections, figures and boxes as items; clauses; W3C Web Annotation export.
+- **PDF to LaTeX** (docs/LATEX.md): SyncTeX, quote matching and .aux labels back to source; LLM edit proposals as reviewed diffs.
+
+These were tried on the Mac on 2026-12-06 and worked. Phase 3's LiteLLM client should replace the direct call in the LaTeX loop.

@@ -44,8 +44,31 @@ Limits:
 - **Scanned PDFs.** These have no text layer and need OCR first. The toy reports zero words when that is the case.
 - **Hyphenation.** A word hyphenated across a line ("paren-" / "chyma") stays two words.
 
+## Figures in a PDF
+
+`clients/js/pdffigures.js` finds figures from pdf.js's operator list. It follows the current transform through save, restore and transform operators. An embedded image is painted into the unit square under that transform; an embedded PDF or EPS (how pdflatex places vector figures) is a form XObject with its own bounding box. Each one's box on the page comes out of that.
+
+- **Filtering.** Boxes under 0.4 % or over 85 % of the page are dropped (bullets, logos, backgrounds). Overlapping boxes are merged.
+- **Numbering.** The caption that starts a line with "Figure N" or "Fig. N", just below the box (or just above it), gives the number. The item is `p2/fig:2`, or `p2/fig@0` without a caption.
+- **Pointing.** Resting the pointer on a figure or clicking it links to the figure. Words win where text and a figure overlap (labels inside a plot).
+- **Boxes.** Shift-drag draws a box, logged as a `box` event with item `p2/box:x,y,w,h` (PDF points from the top left) and the figure it falls in. A box is how to say "this peak" or "this region" inside a figure.
+- **Missing figures.** Figures drawn straight into the page content (TikZ, some plotting backends) are not found. Boxing them by hand still works.
+
+Against real pdf.js and the sample paper, detection finds both figures with their numbers: the PNG on page 1 and the vector PDF on page 2. Run that test with `GLOSSY_PDFJS=<pdfjs-dist>/legacy/build/pdf.mjs node --test clients/js/test/`.
+
+## Clauses
+
+One utterance often holds several remarks. The server splits each transcript into clauses (`glossy.clauses`) and stores them with the links:
+
+- A sentence end closes a clause.
+- A connector ("and", "also", "then", "but", ...) or a comma opens a new clause, when a deictic follows within two words and the clause so far already says something about its own deictic. "this is phloem and this is xylem" splits; "this and this are phloem" does not.
+- A clause with no deictic of its own ("Cut it in half.") joins its neighbour.
+
+The PDF toy exports one Web Annotation per clause. The body is the clause, and the targets are all the links in that clause: text spans, figures and boxes. The whole utterance travels along as `glossy:utterance`.
+
 ## Not done yet
 
+- **The text toy** still exports one annotation per link; only the PDF toy uses clauses.
 - **Ontology over the span.** Matching ontology terms against both the spoken words and the selected text (Phase 3) would give "this is a phloem term" style labels, like named-entity training data.
 - **Long documents.** These need the surface indexed per section, so offsets stay stable when other sections change.
 - **Paragraph detection in PDFs** from line spacing.
