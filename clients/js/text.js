@@ -21,10 +21,12 @@ export function tokenize(text) {
   return out;
 }
 
-export const spanItem = (start, end) => `t:${start}-${end}`;
+// Items are "t:<start>-<end>"; on a page of several surfaces (PDF pages),
+// "<surface>/t:<start>-<end>", e.g. "p3/t:120-151".
+export const spanItem = (start, end, surface = null) => `${surface ? surface + "/" : ""}t:${start}-${end}`;
 export function parseItem(item) {
-  const m = /^t:(\d+)-(\d+)$/.exec(item || "");
-  return m ? { start: +m[1], end: +m[2] } : null;
+  const m = /^(?:([^/]+)\/)?t:(\d+)-(\d+)$/.exec(item || "");
+  return m ? { surface: m[1] || null, start: +m[2], end: +m[3] } : null;
 }
 
 export function quote(text, start, end, context = 32) {
@@ -36,9 +38,18 @@ export function quote(text, start, end, context = 32) {
   };
 }
 
-export function selectors(text, start, end) {
-  return [{ type: "TextPositionSelector", start, end }, quote(text, start, end)];
+// Position and quote selectors, alternatives for the same span. With a page
+// number (PDF), each is a refinement of a page FragmentSelector (RFC 3778).
+export function selectors(text, start, end, page = null) {
+  const sels = [{ type: "TextPositionSelector", start, end }, quote(text, start, end)];
+  if (page == null) return sels;
+  return sels.map((refinedBy) => ({
+    type: "FragmentSelector", conformsTo: "http://tools.ietf.org/rfc/rfc3778", value: `page=${page}`, refinedBy,
+  }));
 }
+
+// The quote inside a selector list, page-refined or not.
+export const exactOf = (sels) => sels.map((x) => x.refinedBy || x).find((x) => x.type === "TextQuoteSelector")?.exact;
 
 // Find a TextQuoteSelector in (possibly edited) text: every occurrence of the
 // exact string, scored by how much of the prefix and suffix still match.
@@ -83,13 +94,13 @@ export const UNITS = { word: "word", words: "word", sentence: "sentence", senten
 // Turn a GLOSSY link (word "this", item "t:120-131") and the words that follow
 // it into a Web Annotation target; a unit noun right after the deictic widens
 // the span ("this sentence").
-export function linkTarget(text, link, transcriptWords = [], source = null) {
+export function linkTarget(text, link, transcriptWords = [], source = null, page = null) {
   const span = parseItem(link.item);
   if (!span) return null;
   const next = (transcriptWords[link.word_index + 1]?.word || "").toLowerCase().replace(/[^a-z]/g, "");
   const unit = UNITS[next] || null;
   const { start, end } = unit && unit !== "word" ? expand(text, span.start, span.end, unit) : span;
-  return { source, unit: unit || "span", selector: selectors(text, start, end) };
+  return { source, page, unit: unit || "span", start, end, exact: text.slice(start, end), selector: selectors(text, start, end, page) };
 }
 
 // ---- DOM ------------------------------------------------------------------
@@ -109,10 +120,16 @@ function caretAt(doc, x, y) {
 // A block of text on the page (an article, a log, a protocol) that GLOSSY can
 // point into. Coordinates are relative to the element, as for EventLogger.
 export class TextSurface {
-  constructor(root, { source = null } = {}) {
+  // id: prefix for item ids when a page has several surfaces ("p3").
+  // page: PDF page number, used in exported selectors.
+  // separateElements: text in separate elements is separate words (a PDF text
+  // layer puts each run in its own span, often with no space between); <br>
+  // becomes a newline.
+  constructor(root, { source = null, id = null, page = null, separateElements = false } = {}) {
     this.root = root;
     this.doc = root.ownerDocument;
     this.source = source || root.getAttribute?.("data-glossy-uri") || this.doc.location?.href || null;
+    Object.assign(this, { id, page, separateElements });
     this.reindex();
   }
 
@@ -122,9 +139,13 @@ export class TextSurface {
     const nodes = [];
     let text = "";
     const BLOCK = /^(P|DIV|LI|H[1-6]|PRE|BLOCKQUOTE|TR|SECTION|ARTICLE)$/;
+    const sep = this.separateElements;
     const walk = (el) => {
       for (const c of el.childNodes) {
-        if (c.nodeType === 3) { nodes.push({ node: c, start: text.length }); text += c.textContent; }
+        if (c.nodeType === 3) {
+          if (sep && text && !/\s$/.test(text) && !/^\s/.test(c.textContent)) text += " ";
+          nodes.push({ node: c, start: text.length }); text += c.textContent;
+        } else if (sep && c.nodeType === 1 && c.tagName === "BR") { if (!text.endsWith("\n")) text += "\n"; }
         else if (c.nodeType === 1 && c.getAttribute("aria-hidden") !== "true") {
           const block = BLOCK.test(c.tagName);
           if (block && text && !text.endsWith("\n\n")) text += "\n\n";
@@ -175,7 +196,7 @@ export class TextSurface {
   hitTest() {
     return (x, y) => {
       const w = this.wordAt(x, y);
-      return w ? spanItem(w.start, w.end) : null;
+      return w ? spanItem(w.start, w.end, this.id) : null;
     };
   }
 
@@ -190,7 +211,7 @@ export class TextSurface {
     const ws = this.words.filter((w) => w.end > s && w.start < e);
     if (!ws.length) return null;
     s = Math.min(s, ws[0].start); e = Math.max(e, ws[ws.length - 1].end);
-    return { start: s, end: e, item: spanItem(s, e), text: this.text.slice(s, e), selector: selectors(this.text, s, e) };
+    return { start: s, end: e, item: spanItem(s, e, this.id), text: this.text.slice(s, e), selector: selectors(this.text, s, e, this.page) };
   }
 
   // Log selections as "select" events: GLOSSY already treats them like clicks.
@@ -200,10 +221,59 @@ export class TextSurface {
       const s = this.selection();
       if (!s || s.item === last) return;
       last = s.item;
-      logger.log("select", { item: s.item, text: s.text, selector: s.selector, source: this.source });
+      logger.log("select", { item: s.item, text: s.text, selector: s.selector, source: this.source, page: this.page });
     };
     this.root.addEventListener("pointerup", done);
     this.root.addEventListener("keyup", done);
     return () => { this.root.removeEventListener("pointerup", done); this.root.removeEventListener("keyup", done); };
+  }
+
+  linkTarget(link, transcriptWords = []) {
+    return linkTarget(this.text, link, transcriptWords, this.source, this.page);
+  }
+}
+
+// Several surfaces under one container (the pages of a PDF). The logger binds
+// to the container; hits and links are routed to the page under the pointer.
+export class SurfaceSet {
+  constructor(container, surfaces = []) {
+    this.container = container;
+    this.surfaces = new Map();
+    surfaces.forEach((s) => this.add(s));
+  }
+
+  add(surface) { this.surfaces.set(surface.id, surface); return surface; }
+
+  surfaceAt(clientX, clientY) {
+    for (const s of this.surfaces.values()) {
+      const r = s.root.getBoundingClientRect();
+      if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) return s;
+    }
+    return null;
+  }
+
+  // (x, y) relative to the container, as EventLogger.bind reports them.
+  wordAt(x, y) {
+    const c = this.container.getBoundingClientRect();
+    const s = this.surfaceAt(c.left + x, c.top + y);
+    if (!s) return null;
+    const r = s.root.getBoundingClientRect();
+    const w = s.wordAt(c.left + x - r.left, c.top + y - r.top);
+    return w ? { ...w, surface: s, item: spanItem(w.start, w.end, s.id) } : null;
+  }
+
+  hitTest() {
+    return (x, y) => this.wordAt(x, y)?.item || null;
+  }
+
+  bindSelection(logger) {
+    const offs = [...this.surfaces.values()].map((s) => s.bindSelection(logger));
+    return () => offs.forEach((f) => f());
+  }
+
+  linkTarget(link, transcriptWords = []) {
+    const span = parseItem(link.item);
+    const s = span && this.surfaces.get(span.surface);
+    return s ? s.linkTarget(link, transcriptWords) : null;
   }
 }

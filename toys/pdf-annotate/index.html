@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GLOSSY · annotate a PDF</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/web/pdf_viewer.css">
+<style>
+  :root { --ink: #1d2230; --muted: #667085; --rule: #d0d5dd; --bg: #fafaf7; }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 24px; max-width: 1180px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 14px 0 6px; }
+  .sub { color: var(--muted); margin: 0 0 12px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 10px; }
+  label { margin-right: 10px; font-size: 13px; }
+  input[type=text] { font: inherit; font-size: 13px; padding: 3px 6px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+  #pages { background: #e9e7e1; border-radius: 8px; padding: 14px; max-height: 80vh; overflow: auto; }
+  .pdfPage { position: relative; margin: 0 auto 14px; box-shadow: 0 1px 4px #0003; background: white; }
+  .pdfPage canvas { display: block; }
+  .pageNo { position: absolute; top: -2px; left: -34px; font-size: 11px; color: var(--muted); }
+  #ptt { font: inherit; font-size: 16px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--rule); background: white; width: 100%; margin-bottom: 10px; }
+  #ptt.rec { background: #c2410c; color: white; }
+  ::highlight(glossy-hover) { background-color: #fde68a99; }
+  ::highlight(glossy-link) { background-color: #93c5fd99; }
+  ::highlight(glossy-widened) { background-color: #c4b5fd99; }
+  .row { border-top: 1px solid var(--rule); padding: 8px 0; font-size: 14px; }
+  .row .said { font-weight: 600; } .meta { color: var(--muted); font-size: 12px; }
+  pre { background: #f2f4f7; border-radius: 6px; padding: 8px; font-size: 11.5px; white-space: pre-wrap; max-height: 300px; overflow: auto; }
+  #log { color: var(--muted); font-size: 12px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<h1>Annotate a PDF by voice</h1>
+<p class="sub">Hold space (or the button) and talk while you rest the pointer on a word, click it, or select a passage. "This" or "these" is linked to the text on that page; "this sentence" widens the link. Links come back highlighted and as W3C Web Annotations anchored by page and quote.</p>
+
+<fieldset>
+  <legend>Document and connection</legend>
+  <label>PDF <input type="text" id="pdfUrl" value="sample.pdf" size="30"></label>
+  <button id="loadUrl">Load</button>
+  <label>or a file <input type="file" id="pdfFile" accept="application/pdf"></label>
+  <br>
+  <label>Server <input type="text" id="base" size="28"></label>
+  <label>Token <input type="text" id="token" value="dev" size="6"></label>
+  <label><input type="radio" name="src" value="mic" checked> microphone</label>
+  <label><input type="radio" name="src" value="mock"> mock speech:</label>
+  <input type="text" id="mockLine" value="this term needs a definition" size="26">
+  <button id="open" disabled>Open session</button> <span id="sessionInfo" class="sub"></span>
+</fieldset>
+
+<div class="layout">
+  <div id="pages"></div>
+  <div>
+    <button id="ptt" disabled>Load a PDF and open a session</button>
+    <h2>Annotations</h2>
+    <div id="rows"></div>
+    <h2>Web Annotation export (last utterance)</h2>
+    <pre id="export">nothing yet</pre>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.min.mjs";
+import { ClockSync } from "../../clients/js/clock.js";
+import { mockMicrophone } from "../../clients/js/mock.js";
+import { PushToTalk } from "../../clients/js/recorder.js";
+import { Uploader, MemoryStorage } from "../../clients/js/uploader.js";
+import { ResultStream } from "../../clients/js/stream.js";
+import { EventLogger } from "../../clients/js/events.js";
+import { SurfaceSet, TextSurface, parseItem } from "../../clients/js/text.js";
+
+pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/build/pdf.worker.min.mjs";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
+$("base").value = location.origin;
+
+let set = null, source = null, session, clock, uploader, stream, logger, mock = null, pressAt = 0, unbind = [];
+const rows = new Map();
+const marks = { "glossy-link": [], "glossy-widened": [] };
+const ptt = new PushToTalk({ keepStream: true });
+const hl = globalThis.CSS?.highlights;
+
+function paint(name, spans) { // spans: [{surface, start, end}]
+  if (!hl || !set) return;
+  const ranges = spans.map((s) => set.surfaces.get(s.surface)?.rangeFor(s.start, s.end)).filter(Boolean);
+  ranges.length ? hl.set(name, new Highlight(...ranges)) : hl.delete(name);
+}
+
+// ---- document --------------------------------------------------------------
+async function loadPdf(data, src) {
+  unbind.forEach((f) => f()); unbind = [];
+  const pagesEl = $("pages");
+  pagesEl.replaceChildren();
+  const doc = await pdfjs.getDocument(data).promise;
+  set = new SurfaceSet(pagesEl);
+  source = src;
+  const scale = 1.4, dpr = window.devicePixelRatio || 1;
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const viewport = page.getViewport({ scale });
+    const div = document.createElement("div");
+    div.className = "pdfPage";
+    div.style.width = `${Math.floor(viewport.width)}px`; div.style.height = `${Math.floor(viewport.height)}px`;
+    div.style.setProperty("--total-scale-factor", scale);
+    div.style.setProperty("--scale-round-x", "1px"); div.style.setProperty("--scale-round-y", "1px");
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(viewport.width * dpr); canvas.height = Math.floor(viewport.height * dpr);
+    canvas.style.width = div.style.width; canvas.style.height = div.style.height;
+    const textDiv = document.createElement("div");
+    textDiv.className = "textLayer";
+    div.append(canvas, textDiv);
+    div.insertAdjacentHTML("beforeend", `<span class="pageNo">p${n}</span>`);
+    pagesEl.append(div);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport, transform: dpr === 1 ? null : [dpr, 0, 0, dpr, 0, 0] }).promise;
+    await new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: textDiv, viewport }).render();
+    set.add(new TextSurface(textDiv, { id: `p${n}`, page: n, source, separateElements: true }));
+  }
+  const words = [...set.surfaces.values()].reduce((a, s) => a + s.words.length, 0);
+  log(`loaded ${src}: ${doc.numPages} pages, ${words} words in the text layer${words ? "" : " (scanned? no text to annotate)"}`);
+  $("open").disabled = false;
+  if (logger) bindDoc();
+}
+
+function bindDoc() {
+  logger.hitTest = set.hitTest();
+  unbind.push(logger.bind($("pages")), set.bindSelection(logger));
+}
+
+$("loadUrl").onclick = () => {
+  const url = new URL($("pdfUrl").value, location.href).href;
+  loadPdf(url, url).catch((e) => log(`could not load: ${e.message}`));
+};
+$("pdfFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (f) loadPdf({ data: new Uint8Array(await f.arrayBuffer()) }, `file:${f.name}`).catch((err) => log(`could not load: ${err.message}`));
+};
+
+$("pages").addEventListener("pointermove", (e) => {
+  if (!set) return;
+  const r = $("pages").getBoundingClientRect();
+  const w = set.wordAt(e.clientX - r.left, e.clientY - r.top);
+  paint("glossy-hover", w ? [{ surface: w.surface.id, start: w.start, end: w.end }] : []);
+});
+$("pages").addEventListener("pointerleave", () => paint("glossy-hover", []));
+
+// ---- voice -----------------------------------------------------------------
+function pressContext() {
+  pressAt = logger.now();
+  if (document.querySelector("input[name=src]:checked").value !== "mock") return {};
+  mock = mockMicrophone($("mockLine").value);
+  ptt.stream = mock.stream;
+  return { mock_script: JSON.stringify({ text: $("mockLine").value, words: mock.script.words, mock: true }) };
+}
+
+ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
+ptt.on("error", (e) => log(`recorder: ${e.name || e}`));
+ptt.on("clip", (clip) => {
+  $("ptt").classList.remove("rec"); $("ptt").textContent = "Hold to talk (or hold space)";
+  if (mock) { const m = mock; setTimeout(() => m.stop(), 300); mock = null; ptt.stream = null; }
+  const t0 = pressAt - 1500, t1 = logger.now();
+  rows.set(clip.id, { status: "sending" }); render(clip.id);
+  setTimeout(() => uploader.add(clip, logger.window(t0, t1 + 600)), 650);
+});
+
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+function render(id) {
+  const row = rows.get(id);
+  let el = document.getElementById(`row-${id}`);
+  if (!el) { el = document.createElement("div"); el.className = "row"; el.id = `row-${id}`; $("rows").prepend(el); }
+  const anns = (row.targets || []).map((t) =>
+    `<div>“${esc(t.word)}” → <b>${esc(t.exact)}</b> <span class="meta">p${t.page}, ${t.method}, ${t.unit}</span></div>`).join("");
+  el.innerHTML = `<div class="said">${esc(row.transcript ? row.transcript.text : "…")}</div>${anns || `<div class="meta">${row.status}</div>`}`;
+}
+
+function exportAnnotations(row) {
+  const body = { type: "TextualBody", value: row.transcript.text, purpose: "commenting" };
+  return row.targets.map((t, k) => ({
+    "@context": "http://www.w3.org/ns/anno.jsonld",
+    id: `urn:glossy:${row.utterance.utterance_id}:${k}`,
+    type: "Annotation",
+    motivation: "commenting",
+    created: new Date().toISOString(),
+    body,
+    target: { source: t.source, selector: t.selector },
+    "glossy:link": { word: t.word, word_index: t.word_index, method: t.method, unit: t.unit, page: t.page },
+  }));
+}
+
+$("open").onclick = async () => {
+  const base = $("base").value, token = $("token").value;
+  const r = await fetch(`${base}/sessions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "pdf annotate", metadata: { toy: "pdf-annotate", source,
+      pages: [...set.surfaces.values()].map((s) => ({ page: s.page, text: s.text })) } }) });
+  session = await r.json();
+  $("sessionInfo").textContent = `session ${session.session_id}`;
+  clock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
+  await clock.measure(); clock.start();
+  logger = new EventLogger({ clientId: "pointer", clock, baseUrl: base, sessionId: session.session_id, token }).start();
+  bindDoc();
+  logger.onEvent((ev) => { if (ev.type === "select") log(`selected on p${ev.payload.page}: “${ev.payload.text}”`); });
+  uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "microphone", clock, storage: new MemoryStorage(), minBackoffMs: 300 });
+  stream = new ResultStream({ baseUrl: base, sessionId: session.session_id, token }).connect();
+  stream.on((m) => {
+    if (m.type === "transcript") {
+      const row = rows.get(m.utterance.utterance_id) || rows.set(m.utterance.utterance_id, {}).get(m.utterance.utterance_id);
+      Object.assign(row, { transcript: m.transcript, utterance: m.utterance, status: "grounding" }); render(m.utterance.utterance_id);
+    }
+    if (m.type === "links") {
+      const row = rows.get(m.utterance_id) || rows.set(m.utterance_id, {}).get(m.utterance_id);
+      const words = row.transcript?.words || [];
+      row.targets = m.links.links.filter((l) => parseItem(l.item)).map((l) => {
+        const t = set.linkTarget(l, words);
+        return t && { ...t, word: l.word, word_index: l.word_index, method: l.event_type || l.method, surface: parseItem(l.item).surface };
+      }).filter(Boolean);
+      row.status = row.targets.length ? "done" : "no text linked (say “this” while pointing)";
+      for (const t of row.targets) marks[t.unit === "span" ? "glossy-link" : "glossy-widened"].push({ surface: t.surface, start: t.start, end: t.end });
+      for (const [name, spans] of Object.entries(marks)) paint(name, spans);
+      if (row.targets.length) $("export").textContent = JSON.stringify(exportAnnotations(row), null, 1);
+      render(m.utterance_id);
+    }
+  });
+  ptt.bindKey(window, pressContext);
+  ptt.bindButton($("ptt"), pressContext);
+  $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space)";
+  log(`session ${session.session_id} opened`);
+};
+
+$("loadUrl").click();
+</script>
+</body>
+</html>
