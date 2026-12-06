@@ -58,7 +58,7 @@ Open <http://127.0.0.1:8443/> for the list of toy pages:
 - `phase1-talkbox`: hold space (or the button), speak, release; transcripts with word timings, audio playback, offline and failure switches
 - `a11y-probe`: a labelled SVG petiole section next to the same picture in a canvas; hover to see what GLOSSY can read from the accessibility tree (docs/ACCESSIBILITY.md)
 - `text-annotate`: talk while resting on a word or selecting a passage; links come back as highlighted spans and W3C Web Annotation JSON (docs/TEXT.md)
-- `pdf-annotate`: the same on a PDF rendered with pdf.js (loads a two-page sample, or any PDF you pick); annotations are anchored by page and quote
+- `pdf-annotate`: the same on a PDF rendered with pdf.js (loads a sample LaTeX paper, or any PDF you pick); annotations are anchored by page and quote, and `glossy latex edit` turns them into reviewed edits of the LaTeX source (docs/LATEX.md)
 - `phase2-click-and-say`: point at shapes (click or rest) while saying "this one", "that one"; each deictic is linked to a shape, shown on a timeline; scripted scenarios and a guided test that scores you
 
 ### HTTPS, needed for phones and the microphone

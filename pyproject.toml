@@ -22,6 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+llm = ["litellm>=1.40"]
 server = ["tiled[server]>=0.2"]
 whisper = ["faster-whisper>=1.0"]
 mlx = ["mlx-whisper>=0.4"]
@@ -58,6 +59,7 @@ select = ["E", "F", "I", "B", "UP"]
 "src/glossy/bench.py" = ["E501"]
 "src/glossy/grounding.py" = ["E501"]
 "src/glossy/diagnose.py" = ["E501"]
+"tests/test_latex.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.11"

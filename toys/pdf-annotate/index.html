@@ -34,7 +34,7 @@
 
 <fieldset>
   <legend>Document and connection</legend>
-  <label>PDF <input type="text" id="pdfUrl" value="sample.pdf" size="30"></label>
+  <label>PDF <input type="text" id="pdfUrl" value="paper/main.pdf" size="30"></label>
   <button id="loadUrl">Load</button>
   <label>or a file <input type="file" id="pdfFile" accept="application/pdf"></label>
   <br>
@@ -52,7 +52,9 @@
     <button id="ptt" disabled>Load a PDF and open a session</button>
     <h2>Annotations</h2>
     <div id="rows"></div>
-    <h2>Web Annotation export (last utterance)</h2>
+    <h2>Web Annotation export</h2>
+    <button id="download" disabled>Download all annotations (JSON)</button>
+    <p class="meta">For a LaTeX paper: <code>glossy latex edit &lt;tex folder&gt; --pdf main.pdf --annotations glossy-annotations.json --model …</code></p>
     <pre id="export">nothing yet</pre>
     <div id="log"></div>
   </div>
@@ -74,8 +76,10 @@ const $ = (id) => document.getElementById(id);
 const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
 $("base").value = location.origin;
 
+const SCALE = 1.4; // CSS px per PDF point
 let set = null, source = null, session, clock, uploader, stream, logger, mock = null, pressAt = 0, unbind = [];
 const rows = new Map();
+const allAnnotations = [];
 const marks = { "glossy-link": [], "glossy-widened": [] };
 const ptt = new PushToTalk({ keepStream: true });
 const hl = globalThis.CSS?.highlights;
@@ -94,7 +98,7 @@ async function loadPdf(data, src) {
   const doc = await pdfjs.getDocument(data).promise;
   set = new SurfaceSet(pagesEl);
   source = src;
-  const scale = 1.4, dpr = window.devicePixelRatio || 1;
+  const scale = SCALE, dpr = window.devicePixelRatio || 1;
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
     const viewport = page.getViewport({ scale });
@@ -182,6 +186,7 @@ function exportAnnotations(row) {
     created: new Date().toISOString(),
     body,
     target: { source: t.source, selector: t.selector },
+    "glossy:rects": t.rects,
     "glossy:link": { word: t.word, word_index: t.word_index, method: t.method, unit: t.unit, page: t.page },
   }));
 }
@@ -210,12 +215,26 @@ $("open").onclick = async () => {
       const words = row.transcript?.words || [];
       row.targets = m.links.links.filter((l) => parseItem(l.item)).map((l) => {
         const t = set.linkTarget(l, words);
-        return t && { ...t, word: l.word, word_index: l.word_index, method: l.event_type || l.method, surface: parseItem(l.item).surface };
+        if (!t) return null;
+        const surface = parseItem(l.item).surface;
+        // Where the span sits on the page, in PDF points from the top left
+        // (RFC 3778 viewrect): the first line's box, for SyncTeX.
+        const root = set.surfaces.get(surface).root, box = root.getBoundingClientRect();
+        const rects = [...(set.surfaces.get(surface).rangeFor(t.start, t.end)?.getClientRects() || [])]
+          .filter((r) => r.width > 0).map((r) => [(r.left - box.left) / SCALE, (r.top - box.top) / SCALE, r.width / SCALE, r.height / SCALE].map((v) => +v.toFixed(2)));
+        if (rects.length) t.selector.push({ type: "FragmentSelector", conformsTo: "http://tools.ietf.org/rfc/rfc3778",
+          value: `page=${t.page}&viewrect=${rects[0].join(",")}` });
+        return { ...t, rects, word: l.word, word_index: l.word_index, method: l.event_type || l.method, surface };
       }).filter(Boolean);
       row.status = row.targets.length ? "done" : "no text linked (say “this” while pointing)";
       for (const t of row.targets) marks[t.unit === "span" ? "glossy-link" : "glossy-widened"].push({ surface: t.surface, start: t.start, end: t.end });
       for (const [name, spans] of Object.entries(marks)) paint(name, spans);
-      if (row.targets.length) $("export").textContent = JSON.stringify(exportAnnotations(row), null, 1);
+      if (row.targets.length) {
+        const anns = exportAnnotations(row);
+        allAnnotations.push(...anns);
+        $("export").textContent = JSON.stringify(anns, null, 1);
+        $("download").disabled = false;
+      }
       render(m.utterance_id);
     }
   });
@@ -223,6 +242,13 @@ $("open").onclick = async () => {
   ptt.bindButton($("ptt"), pressContext);
   $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space)";
   log(`session ${session.session_id} opened`);
+};
+
+$("download").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(allAnnotations, null, 1)], { type: "application/json" }));
+  a.download = "glossy-annotations.json";
+  a.click();
 };
 
 $("loadUrl").click();

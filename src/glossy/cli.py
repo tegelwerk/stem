@@ -163,6 +163,70 @@ def _ontology(args: argparse.Namespace) -> int:
     return 0
 
 
+def _latex(args: argparse.Namespace) -> int:
+    import json as _json
+
+    from glossy import latex as lx
+
+    tex_dir = Path(args.tex_dir)
+    pdf = Path(args.pdf) if args.pdf else None
+    if args.action == "locate":
+        point = (args.x, args.y) if args.x is not None and args.y is not None else None
+        sp = lx.locate(tex_dir, args.quote, pdf=pdf, page=args.page, point=point)
+        if not sp:
+            print("not found")
+            return 1
+        print(f"{sp.file}:{sp.line_start}-{sp.line_end}  [{sp.method} {sp.score}]")
+        print(sp.text)
+        return 0
+    anns = _json.loads(Path(args.annotations).read_text())
+    anns = anns if isinstance(anns, list) else [anns]
+    reqs = lx.requests_from_annotations(anns)
+    complete = None
+    if args.action == "edit":
+        if args.mock:
+            complete = lambda m: '{"edits": [], "note": "mock: no edit"}'  # noqa: E731
+        else:
+            if not args.model:
+                print("give --model (a LiteLLM model name) or --mock")
+                return 2
+            complete = lx.litellm_complete(args.model)
+    results: list[dict[str, object]] = []
+    pending: dict[str, str] = {}
+    for r in reqs:
+        sp = lx.locate(
+            tex_dir, r.quote, r.prefix, r.suffix, pdf=pdf, page=r.page, point=r.point,
+            read=lambda f: pending.get(f) or Path(f).read_text(),
+        )  # fmt: skip
+        if not sp:
+            print(f"-- not found in the source: {r.quote[:60]!r}")
+            continue
+        where = f"{Path(sp.file).name}:{sp.line_start}-{sp.line_end} [{sp.method} {sp.score}]"
+        print(f"-- {r.instruction!r}\n   {where} {sp.text[:70]!r}")
+        if complete is None:
+            results.append({"request": r.instruction, "span": vars(sp)})
+            continue
+        src = pending.get(sp.file) or Path(sp.file).read_text()
+        p = lx.propose(src, sp, r.instruction, complete)
+        if p.error:
+            print(f"   not applied: {p.error}")
+        elif p.diff:
+            print(p.diff)
+            pending[sp.file] = p.new_source
+        if p.note:
+            print(f"   note: {p.note}")
+        results.append(lx.as_dict(p))
+    if args.out:
+        Path(args.out).write_text(_json.dumps(results, indent=1, default=str))
+    if args.action == "edit" and args.apply:
+        for f, new in pending.items():
+            Path(f).write_text(new)
+            print(f"wrote {f}")
+    elif args.action == "edit" and pending:
+        print("(review the diffs; rerun with --apply to write them)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="glossy")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -212,6 +276,23 @@ def main(argv: list[str] | None = None) -> int:
     o.add_argument("file", help="ontology YAML file")
     o.add_argument("text", nargs="?", default="", help="text to match (for 'match')")
     o.set_defaults(func=_ontology)
+
+    lt = sub.add_parser("latex", help="map PDF annotations to LaTeX source; propose LLM edits")
+    lt.add_argument("action", choices=["locate", "spans", "edit"])
+    lt.add_argument("tex_dir", help="folder with the .tex sources")
+    lt.add_argument("--pdf", help="compiled PDF (built with -synctex=1)")
+    lt.add_argument(
+        "--annotations", help="Web Annotation JSON exported by the pdf toy (spans, edit)"
+    )
+    lt.add_argument("--quote", default="", help="text to find (locate)")
+    lt.add_argument("--page", type=int)
+    lt.add_argument("--x", type=float, help="PDF points from the left (locate)")
+    lt.add_argument("--y", type=float, help="PDF points from the top (locate)")
+    lt.add_argument("--model", help="LiteLLM model name (edit)")
+    lt.add_argument("--mock", action="store_true", help="no LLM: show spans and an empty proposal")
+    lt.add_argument("--apply", action="store_true", help="write the proposed edits")
+    lt.add_argument("--out", help="write results as JSON")
+    lt.set_defaults(func=_latex)
 
     d = sub.add_parser("diagnose", help="explain grounding misses in a guided or scripted test")
     d.add_argument("--base", default="http://127.0.0.1:8443")
