@@ -136,4 +136,4 @@ tests/
 
 ## The LaTeX editor
 
-`editor/` holds **GLOSSY TeX**, a Finch-based LaTeX editor that uses GLOSSY for push-to-talk review of the compiled PDF, a local TeX installation for builds, and a LiteLLM router for edit proposals. See [editor/README.md](editor/README.md).
+`editor/` holds **GLOSSY TeX**, a Finch-based LaTeX editor that uses GLOSSY for push-to-talk review of the compiled PDF, a local TeX installation for builds, and a LiteLLM router for edit proposals. See [editor/README.md](editor/README.md). Start the whole stack (Tiled, GLOSSY, editor, dashboard) with `./start_all.sh`.
