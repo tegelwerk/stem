@@ -20,3 +20,4 @@ toys/pdf-annotate/paper/*.fls
 toys/pdf-annotate/paper/*.fdb_latexmk
 node_modules/
 editor/dashboard/dist/
+*.tsbuildinfo
