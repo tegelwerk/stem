@@ -18,3 +18,5 @@ toys/pdf-annotate/paper/*.log
 toys/pdf-annotate/paper/*.synctex.gz
 toys/pdf-annotate/paper/*.fls
 toys/pdf-annotate/paper/*.fdb_latexmk
+node_modules/
+editor/dashboard/dist/

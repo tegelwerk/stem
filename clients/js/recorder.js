@@ -32,10 +32,12 @@ export class PushToTalk {
     getStream = () => navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }),
     now = localNow,
     MediaRecorder: MR = globalThis.MediaRecorder,
-    key = " ",
+    key = " ", // a printing key (space) is ignored while typing; a non-printing one ("Alt", "F8") works everywhere
     minMs = 150,
     keepStream = true,
+    blurOnPress = true, // false keeps the focus (and selection) in an editor while talking
   } = {}) {
+    this.blurOnPress = blurOnPress;
     this.getStream = getStream;
     this.now = now;
     this.MR = MR;
@@ -150,18 +152,22 @@ export class PushToTalk {
     return false;
   }
 
+  _ignored(e) {
+    return e.key !== this.key || (this.key.length === 1 && this._typing(e));
+  }
+
   _onKeyDown(e) {
-    if (e.key !== this.key || this._typing(e)) return;
+    if (this._ignored(e)) return;
     // Block the browser's own action (scrolling, pressing a focused button) on
     // every key event, including the repeats sent while the key is held.
     e.preventDefault();
     if (e.repeat || this.current) return;
-    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
+    if (this.blurOnPress && document.activeElement && document.activeElement !== document.body) document.activeElement.blur?.();
     this.start(this._contextFn ? this._contextFn() : {});
   }
 
   _onKeyUp(e) {
-    if (e.key !== this.key || this._typing(e)) return;
+    if (this._ignored(e)) return;
     e.preventDefault();
     this.stop();
   }
