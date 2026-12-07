@@ -186,6 +186,8 @@ def test_events_traces_links_in_tiled(tiled_server) -> None:
     assert [e["event_id"] for e in evs_back] == ["a", "b"]  # duplicate id ignored
     assert len(again.get_trace(sid, "t1")) == 5
     assert again.get_links(sid, "t1")[0]["links"][1]["item"] == "s2"
+    # clause records survive Tiled metadata ("this one and that one" is one clause, two links)
+    assert [c["links"] for c in again.get_links(sid, "t1")[0]["clauses"]] == [[0, 1]]
 
 
 def test_click_for_previous_utterance_is_not_reused() -> None:
