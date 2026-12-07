@@ -122,14 +122,24 @@ start() {  # name, log file, command...
   echo "  $name: pid $! (log: $log)"
 }
 
-wait_for() {  # name, url, seconds, log
-  local i
+wait_for() {  # name, url, seconds, log: until the url answers; fail fast if the service exits
+  local i pid
+  pid="${PIDS##* }"   # the service started last
+  printf '  waiting for %s ' "$1"
   for i in $(seq 1 "$3"); do
-    if curl -s -o /dev/null --max-time 2 "$2"; then return 0; fi
+    if curl -s -o /dev/null --max-time 2 "$2"; then echo " up (${i}s)"; return 0; fi
+    if ! kill -0 "$pid" 2>/dev/null; then
+      echo
+      warn "$1 exited during start-up; last lines of $4:"
+      tail -25 "$4" >&2
+      exit 1
+    fi
+    [ $((i % 10)) -eq 0 ] && printf '%ss ' "$i" || printf '.'
     sleep 1
   done
+  echo
   warn "$1 did not answer at $2 within $3 s; last lines of $4:"
-  tail -20 "$4" >&2
+  tail -25 "$4" >&2
   exit 1
 }
 
@@ -174,7 +184,8 @@ else
 fi
 # shellcheck disable=SC2086
 GLOSSY_TOKENS="$GLOSSY_TOKENS" start "GLOSSY   " "$LOG_DIR/glossy.log" glossy serve $GLOSSY_ARGS
-wait_for GLOSSY "http://$GLOSSY_HOST:$GLOSSY_PORT/health" 180 "$LOG_DIR/glossy.log"   # model warm-up can take a while
+echo "  (GLOSSY loads the Whisper model before it answers; the first time this may include a download)"
+wait_for GLOSSY "http://$GLOSSY_HOST:$GLOSSY_PORT/health" 600 "$LOG_DIR/glossy.log"
 
 # ---- editor API -------------------------------------------------------------------------
 EDITOR_ARGS="--host $EDITOR_HOST --port $EDITOR_PORT --projects $EDITOR_PROJECTS --glossy-url http://$GLOSSY_HOST:$GLOSSY_PORT"
