@@ -15,7 +15,7 @@ dependencies = [
   "uvicorn[standard]>=0.29",
   "pydantic>=2.6",
   "pydantic-settings>=2.2",
-  "tiled[client]>=0.2",
+  "tiled[client]>=0.2.23",
   "numpy>=1.26",
   "python-multipart>=0.0.9",
   "pyyaml>=6",
@@ -23,11 +23,11 @@ dependencies = [
 
 [project.optional-dependencies]
 llm = ["litellm>=1.40,<1.96"]  # 1.96+ needs pydantic-settings>=2.14.1, which Tiled 0.2 forbids
-server = ["tiled[server]>=0.2"]
+server = ["tiled[server]>=0.2.23"]  # 0.2.1 breaks with current FastAPI (check_api_key signature)
 whisper = ["faster-whisper>=1.0"]
 mlx = ["mlx-whisper>=0.4"]
 dev = [
-  "tiled[server]>=0.2",
+  "tiled[server]>=0.2.23",
   "pytest>=8",
   "httpx>=0.27",
   "ruff>=0.5",

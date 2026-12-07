@@ -166,6 +166,11 @@ if [ "$TILED_ENABLED" = "1" ]; then
       (umask 077 && printf '%s' "$TILED_API_KEY" > "$TILED_DATA/.api_key")
     fi
   fi
+  python - <<'PY' || die "Tiled is too old for the installed FastAPI: pip install -U \"tiled[server]>=0.2.23\""
+import importlib.metadata as m
+v = tuple(int(x) for x in m.version("tiled").split(".")[:3] if x.isdigit())
+raise SystemExit(0 if v >= (0, 2, 23) else 1)
+PY
   INIT=""
   [ -f "$TILED_DATA/catalog.db" ] || INIT="--init"
   start "Tiled    " "$LOG_DIR/tiled.log" tiled serve catalog "$TILED_DATA/catalog.db" $INIT \
