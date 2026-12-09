@@ -34,6 +34,7 @@ EDITOR_HOST="${EDITOR_HOST:-127.0.0.1}"
 EDITOR_PORT="${EDITOR_PORT:-8020}"
 EDITOR_PROJECTS="${EDITOR_PROJECTS:-$HOME/glossy-tex-projects}"
 EDITOR_ROUTER="${EDITOR_ROUTER:-editor/router.cborg.yaml}"   # LiteLLM router YAML, or "mock"
+                                                  # editor/router.cborg-free.yaml: CBorg's lab-hosted models only
 EDITOR_TOKEN="${EDITOR_TOKEN:-}"                             # "" = no token (fine on localhost)
 
 # --- Dashboard (Finch app, Vite) ---
