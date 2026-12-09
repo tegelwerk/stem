@@ -26,7 +26,7 @@ GLOSSY_HOST="${GLOSSY_HOST:-127.0.0.1}"
 GLOSSY_PORT="${GLOSSY_PORT:-8443}"
 GLOSSY_TRANSCRIBER="${GLOSSY_TRANSCRIBER:-mlx-whisper}"   # mlx-whisper (Mac), faster-whisper (Linux/CUDA), mock
 GLOSSY_MODEL="${GLOSSY_MODEL:-}"                          # Whisper model ("" = the backend's default)
-GLOSSY_MOCK="${GLOSSY_MOCK:-0}"                           # 1 = mock speech (type it under Setup > Mock speech)
+GLOSSY_MOCK="${GLOSSY_MOCK:-0}"                           # 1 = mock speech (type it under Settings > Mock speech)
 GLOSSY_TOKENS="${GLOSSY_TOKENS:-dev:dev-user}"            # bearer tokens, "token:user" comma-separated
 
 # --- Editor (GLOSSY TeX) ---
