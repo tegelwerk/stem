@@ -1,4 +1,4 @@
-"""Live benchmark and calibration against a running GLOSSY server.
+"""Live benchmark and calibration against a running stem server.
 
 Speech is synthesised so nobody has to read a script:
   say      macOS built-in (default on a Mac)
@@ -7,7 +7,7 @@ Speech is synthesised so nobody has to read a script:
 
 ``run_bench`` measures the Phase 1 criteria. ``calibrate`` fits the word-timing
 parameters for the server's transcriber on this machine and saves them as a
-profile the server loads at startup (see glossy.calibration).
+profile the server loads at startup (see tegel_stem.calibration).
 
 Timing clips are built from separately spoken words joined by known gaps, so
 the true start of every word is known to within one audio frame.
@@ -35,7 +35,7 @@ from typing import Any
 
 import numpy as np
 
-from glossy.onsets import DEFAULT_PARAMS, decode_pcm, refine_words
+from tegel_stem.onsets import DEFAULT_PARAMS, decode_pcm, refine_words
 
 GENERAL = [
     "the quick brown fox jumps over the lazy dog",
@@ -155,7 +155,7 @@ class Clip:
 
 def phrase_clip(text: str, tts: str) -> Clip:
     if tts == "mock":
-        from glossy.mock import scripted_utterance
+        from tegel_stem.mock import scripted_utterance
 
         u = scripted_utterance(text)
         return Clip(text, u.to_wav_bytes(), {"mock_script": u.script_json()})
@@ -166,7 +166,7 @@ def phrase_clip(text: str, tts: str) -> Clip:
 def timing_clip(text: str, tts: str, gap_ms: float, lead_ms: float = 400.0) -> Clip:
     """Words spoken one by one, trimmed, joined by gap_ms of silence."""
     if tts == "mock":
-        from glossy.mock import scripted_utterance
+        from tegel_stem.mock import scripted_utterance
 
         u = scripted_utterance(text, gap_ms=gap_ms, lead_ms=lead_ms)
         return Clip(
@@ -343,7 +343,7 @@ def run_bench(
         f"transcriber: {backend} · {model}   speech: {tts}   timing: {h.get('timing', {}).get('source', '?')}"
     )
     if tts == "mock" and backend != "mock":
-        raise SystemExit("--tts mock needs the mock transcriber (glossy serve --transcriber mock)")
+        raise SystemExit("--tts mock needs the mock transcriber (stem serve --transcriber mock)")
     c.wait_ready()
     sid = c.session("phase1 benchmark")
     gen = GENERAL[:4] if quick else GENERAL
@@ -468,7 +468,7 @@ def calibrate(
     write: bool = True,
     out=print,
 ) -> dict[str, Any]:
-    from glossy import calibration
+    from tegel_stem import calibration
 
     tts = tts or default_tts()
     c = Client(base, token)
@@ -542,5 +542,5 @@ def calibrate(
     out(f"parameters: {json.dumps(params)}")
     if write:
         path = calibration.save(profile, save_to)
-        out(f"saved profile {profile['key']} to {path}; restart glossy serve to use it")
+        out(f"saved profile {profile['key']} to {path}; restart stem serve to use it")
     return profile

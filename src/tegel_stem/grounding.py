@@ -280,7 +280,7 @@ def ground(
 
 def links_record(links: list[Link], params: dict[str, float] | None = None) -> dict[str, Any]:
     return {
-        "schema": "glossy/links/0.1",
+        "schema": "stem/links/0.1",
         "method": "deictic-time-alignment",
         "params": {**DEFAULTS, **(params or {})},
         "links": [asdict(x) for x in links],

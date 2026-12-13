@@ -1,8 +1,8 @@
-"""Phase 1 benchmark; same as ``glossy bench``. See glossy/bench.py."""
+"""Phase 1 benchmark; same as ``stem bench``. See stem/bench.py."""
 
 import sys
 
-from glossy.cli import main
+from tegel_stem.cli import main
 
 if __name__ == "__main__":
     sys.exit(main(["bench", *sys.argv[1:]]))

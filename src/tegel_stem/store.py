@@ -2,14 +2,14 @@
 
 Layout in Tiled::
 
-    <root>/                         container, spec "glossy-root"
+    <root>/                         container, spec "stem-root"
       sessions/                     container
-        <session-id>/               container, spec "glossy-session", metadata["glossy"]
+        <session-id>/               container, spec "stem-session", metadata["stem"]
           utterances/               container
-            <utterance-id>/         container, spec "glossy-utterance", metadata["glossy"]
+            <utterance-id>/         container, spec "stem-utterance", metadata["stem"]
               audio                 uint8 array: the encoded clip as uploaded; metadata mime
               transcripts/          container
-                v1, v2, ...         container, metadata["glossy"] = transcript record
+                v1, v2, ...         container, metadata["stem"] = transcript record
 
 Events from all clients go in <session>/events/ (one table per batch); each
 utterance may hold a pointer trace table ("trace") and versioned grounding
@@ -27,12 +27,12 @@ from __future__ import annotations
 import copy
 from typing import Any, Protocol
 
-SESSION_SPEC = "glossy-session"
-UTTERANCE_SPEC = "glossy-utterance"
-ROOT_SPEC = "glossy-root"
-SESSION_SCHEMA = "glossy/session/0.1"
-UTTERANCE_SCHEMA = "glossy/utterance/0.1"
-TRANSCRIPT_SCHEMA = "glossy/transcript/0.1"
+SESSION_SPEC = "stem-session"
+UTTERANCE_SPEC = "stem-utterance"
+ROOT_SPEC = "stem-root"
+SESSION_SCHEMA = "stem/session/0.1"
+UTTERANCE_SCHEMA = "stem/utterance/0.1"
+TRANSCRIPT_SCHEMA = "stem/transcript/0.1"
 
 
 class SessionExists(Exception):
@@ -234,7 +234,7 @@ class MemoryStore:
 class TiledStore:
     """Store backed by a writable Tiled server."""
 
-    def __init__(self, uri: str, api_key: str | None = None, root: str = "glossy") -> None:
+    def __init__(self, uri: str, api_key: str | None = None, root: str = "stem") -> None:
         from tiled.client import from_uri
 
         self._client = from_uri(uri, api_key=api_key)
@@ -255,11 +255,11 @@ class TiledStore:
             root = client[self._root_key]
         else:
             root = client.create_container(
-                self._root_key, metadata={"glossy": {"kind": "root"}}, specs=[ROOT_SPEC]
+                self._root_key, metadata={"stem": {"kind": "root"}}, specs=[ROOT_SPEC]
             )
         if "sessions" in root:
             return root["sessions"]
-        return root.create_container("sessions", metadata={"glossy": {"kind": "sessions"}})
+        return root.create_container("sessions", metadata={"stem": {"kind": "sessions"}})
 
     # Sessions
 
@@ -274,19 +274,19 @@ class TiledStore:
 
         try:
             node = self._sessions.create_container(
-                session_id, metadata={"glossy": metadata}, specs=[SESSION_SPEC]
+                session_id, metadata={"stem": metadata}, specs=[SESSION_SPEC]
             )
         except ClientError as e:
             if "409" in str(e):
                 raise SessionExists(session_id) from e
             raise
         self._utt_containers[session_id] = node.create_container(
-            "utterances", metadata={"glossy": {"kind": "utterances"}}
+            "utterances", metadata={"stem": {"kind": "utterances"}}
         )
-        return dict(node.metadata["glossy"])
+        return dict(node.metadata["stem"])
 
     def get_session(self, session_id: str) -> dict[str, Any]:
-        return _to_plain(self._session(session_id).metadata["glossy"])
+        return _to_plain(self._session(session_id).metadata["stem"])
 
     def list_sessions(self) -> list[str]:
         return list(self._sessions)
@@ -308,7 +308,7 @@ class TiledStore:
             return self._utt_containers[session_id]
         session = self._session(session_id)
         if "utterances" not in session:
-            session.create_container("utterances", metadata={"glossy": {"kind": "utterances"}})
+            session.create_container("utterances", metadata={"stem": {"kind": "utterances"}})
         node = session["utterances"]
         self._utt_containers[session_id] = node
         return node
@@ -332,7 +332,7 @@ class TiledStore:
         if "transcripts" in node:
             tr = node["transcripts"]
         elif create:
-            tr = node.create_container("transcripts", metadata={"glossy": {"kind": "transcripts"}})
+            tr = node.create_container("transcripts", metadata={"stem": {"kind": "transcripts"}})
         else:
             return None
         self._tr_nodes[key] = tr
@@ -349,7 +349,7 @@ class TiledStore:
             # Create first and treat a conflict as "already uploaded": one request
             # in the common case instead of a lookup followed by a create.
             node = utts.create_container(
-                utterance_id, metadata={"glossy": record}, specs=[UTTERANCE_SPEC]
+                utterance_id, metadata={"stem": record}, specs=[UTTERANCE_SPEC]
             )
         except ClientError as e:
             if "409" in str(e):
@@ -364,20 +364,20 @@ class TiledStore:
         return dict(record), True
 
     def get_utterance(self, session_id: str, utterance_id: str) -> dict[str, Any]:
-        return _to_plain(self._utterance(session_id, utterance_id).metadata["glossy"])
+        return _to_plain(self._utterance(session_id, utterance_id).metadata["stem"])
 
     def update_utterance(
         self, session_id: str, utterance_id: str, patch: dict[str, Any]
     ) -> dict[str, Any]:
         node = self._utterance(session_id, utterance_id)
-        record = _to_plain(node.metadata["glossy"])
+        record = _to_plain(node.metadata["stem"])
         record.update(patch)
-        node.update_metadata(metadata={"glossy": record})
+        node.update_metadata(metadata={"stem": record})
         return record
 
     def list_utterances(self, session_id: str) -> list[dict[str, Any]]:
         utts = self._utterances(session_id)
-        return [_to_plain(node.metadata["glossy"]) for node in utts.values()]
+        return [_to_plain(node.metadata["stem"]) for node in utts.values()]
 
     def get_audio(self, session_id: str, utterance_id: str) -> bytes:
         node = self._utterance(session_id, utterance_id)
@@ -386,14 +386,14 @@ class TiledStore:
     def add_transcript(self, session_id: str, utterance_id: str, transcript: dict[str, Any]) -> int:
         tr = self._transcripts(session_id, utterance_id, create=True)
         version = len(tr) + 1
-        tr.create_container(f"v{version}", metadata={"glossy": {**transcript, "version": version}})
+        tr.create_container(f"v{version}", metadata={"stem": {**transcript, "version": version}})
         return version
 
     def get_transcripts(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
         tr = self._transcripts(session_id, utterance_id, create=False)
         if tr is None:
             return []
-        out = [_to_plain(node.metadata["glossy"]) for node in tr.values()]
+        out = [_to_plain(node.metadata["stem"]) for node in tr.values()]
         return sorted(out, key=lambda t: t["version"])
 
     def utterance_uri(self, session_id: str, utterance_id: str) -> str | None:
@@ -406,7 +406,7 @@ class TiledStore:
             return self._event_nodes[session_id]
         session = self._session(session_id)
         if "events" not in session:
-            session.create_container("events", metadata={"glossy": {"kind": "events"}})
+            session.create_container("events", metadata={"stem": {"kind": "events"}})
         node = session["events"]
         self._event_nodes[session_id] = node
         return node
@@ -488,18 +488,18 @@ class TiledStore:
         if key not in self._link_nodes:
             node = self._utterance(session_id, utterance_id)
             if "links" not in node:
-                node.create_container("links", metadata={"glossy": {"kind": "links"}})
+                node.create_container("links", metadata={"stem": {"kind": "links"}})
             self._link_nodes[key] = node["links"]
         ln = self._link_nodes[key]
         version = len(ln) + 1
-        ln.create_container(f"v{version}", metadata={"glossy": {**record, "version": version}})
+        ln.create_container(f"v{version}", metadata={"stem": {**record, "version": version}})
         return version
 
     def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
         node = self._utterance(session_id, utterance_id)
         if "links" not in node:
             return []
-        out = [_to_plain(n.metadata["glossy"]) for n in node["links"].values()]
+        out = [_to_plain(n.metadata["stem"]) for n in node["links"].values()]
         return sorted(out, key=lambda r: r["version"])
 
 

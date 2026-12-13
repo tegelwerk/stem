@@ -1,13 +1,13 @@
-# GLOSSY ontology: petiole anatomy, for voice annotation of petiole micro-CT.
+# stem ontology: petiole anatomy, for voice annotation of petiole micro-CT.
 #
 # Terms are cross-referenced to the Plant Ontology (PO), and where PO has no
 # term to the Gene Ontology (GO) or ChEBI. Every cross-reference below was
 # checked against EMBL-EBI's Ontology Lookup Service on 2026-12-05 (label,
 # parents, not obsolete) against PO release 2026-01-09. Terms with no
-# cross-reference are GLOSSY-local and say why.
+# cross-reference are stem-local and say why.
 #
 # Fields per term
-#   id         local id, used in GLOSSY records
+#   id         local id, used in stem records
 #   label      preferred label (the PO label where the term is PO's)
 #   xref       ontology CURIE, or null for local terms
 #   level      organ | tissue | cell | structure | substance | space | artifact | context
@@ -18,7 +18,7 @@
 #   core       true: listed in the transcription prompt
 #   note       anything a reviewer of this file needs to know
 
-schema: glossy/ontology/0.1
+schema: stem/ontology/0.1
 name: petiole-anatomy
 version: 0.1.0
 title: Petiole anatomy for voice annotation of micro-CT
@@ -418,7 +418,7 @@ terms:
     misheard: []
     core: true
 
-  # ---- context and artifacts (GLOSSY-local) ---------------------------------------
+  # ---- context and artifacts (stem-local) ---------------------------------------
   - id: background
     label: background
     xref: null

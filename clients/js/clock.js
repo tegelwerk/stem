@@ -1,6 +1,6 @@
-// GLOSSY clock synchronisation (Phase 0).
+// stem clock synchronisation (Phase 0).
 //
-// Estimates the offset between this browser's clock and the GLOSSY server clock
+// Estimates the offset between this browser's clock and the stem server clock
 // with an NTP-style exchange: offset = ((t1 - t0) + (t2 - t3)) / 2,
 // round trip = (t3 - t0) - (t2 - t1). Each round takes several samples and keeps
 // the median offset of the fastest half, which rejects samples delayed by the

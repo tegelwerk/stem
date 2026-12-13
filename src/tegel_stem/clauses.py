@@ -23,7 +23,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from glossy.grounding import DEICTIC
+from tegel_stem.grounding import DEICTIC
 
 CONNECTORS = {
     "and",

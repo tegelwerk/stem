@@ -62,7 +62,7 @@ Spoken labels and commands become structured, versioned records tied to targets;
 ## Inputs from earlier phases
 
 - Phase 1 on the Mac: "phloem" was transcribed as "Flo-Am" in every run; the ontology-built prompt should fix domain terms like this, and the test protocol should include them.
-- First vocabulary written ahead of the phase: `ontologies/petiole-anatomy/0.1.0.yaml` (50 terms, PO release 2026-01-09), with the file format, a validator, prompt builder and term matcher in `glossy.ontology` and `glossy ontology validate|prompt|match`. Registry, LLM extraction and commands are still to do.
+- First vocabulary written ahead of the phase: `ontologies/petiole-anatomy/0.1.0.yaml` (50 terms, PO release 2026-01-09), with the file format, a validator, prompt builder and term matcher in `tegel_stem.ontology` and `stem ontology validate|prompt|match`. Registry, LLM extraction and commands are still to do.
 
 ## Open questions
 

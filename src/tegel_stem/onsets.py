@@ -2,7 +2,7 @@
 
 Whisper's word timestamps tend to absorb the silence before a word: after a
 pause, a word is often reported as starting where the previous word ended. For
-GLOSSY that is the worst case, because people pause while they point
+stem that is the worst case, because people pause while they point
 ("this ... and that one").
 
 ``refine_words`` corrects this without another model: inside each word's
@@ -150,7 +150,7 @@ def refine_words(
     """Return words with refined start_ms/end_ms (originals kept) and a summary.
 
     rel, min_run_frames and lookahead_ms set the onset detector; offset_ms is a
-    constant shift applied last. All can be set per machine by ``glossy calibrate``.
+    constant shift applied last. All can be set per machine by ``stem calibrate``.
     With enabled=0 only the offset is applied to the transcriber's own times.
     """
     if not enabled:

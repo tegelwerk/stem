@@ -16,7 +16,7 @@ In:
 - Event and trace fields for world coordinates, pointer footprint and layer URIs.
 - Server-side item resolution: world to index per layer, label lookup within the footprint at level 0.
 - COCO loader: a few hundred images and instance masks into Tiled as image and label arrays, with the class list as an ontology.
-- Reference JS helper for a 2D view transform (used by the toy, not part of GLOSSY's scope).
+- Reference JS helper for a 2D view transform (used by the toy, not part of stem's scope).
 
 Out: 3D rays, boxes and spheres (box tool arrives in Phase 5).
 

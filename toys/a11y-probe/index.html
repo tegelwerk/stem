@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GLOSSY · accessibility probe</title>
+<title>stem · accessibility probe</title>
 <style>
   :root { --ink: #1d2230; --muted: #667085; --rule: #d0d5dd; --bg: #fafaf7; --hi: #c2410c; }
   body { font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg); margin: 24px; max-width: 1100px; }
@@ -14,19 +14,19 @@
   .toolbar { display: flex; gap: 6px; margin-top: 8px; }
   .toolbar button { font: inherit; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; background: white; }
   pre { background: #f2f4f7; border-radius: 6px; padding: 8px; min-height: 9.5em; margin: 8px 0 0; font-size: 12.5px; white-space: pre-wrap; }
-  svg [data-glossy-item]:hover > path, svg [data-glossy-item]:hover > ellipse, svg [data-glossy-item]:hover > circle { stroke: var(--hi); stroke-width: 3; }
+  svg [data-stem-item]:hover > path, svg [data-stem-item]:hover > ellipse, svg [data-stem-item]:hover > circle { stroke: var(--hi); stroke-width: 3; }
   .targets { columns: 3; font-size: 13px; color: var(--muted); padding-left: 18px; }
   label.switch { font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <h1>Accessibility probe</h1>
-<p class="lede">Hover or click in either view. The left view is SVG with ARIA graphics roles and accessible names, so GLOSSY can read what each part is from the accessibility tree. The right view draws the same picture into a canvas, which the tree sees as one unlabelled element.</p>
+<p class="lede">Hover or click in either view. The left view is SVG with ARIA graphics roles and accessible names, so stem can read what each part is from the accessibility tree. The right view draws the same picture into a canvas, which the tree sees as one unlabelled element.</p>
 
 <div class="panels">
   <section class="panel" aria-labelledby="svg-head">
     <h2 id="svg-head">Petiole section 3 (SVG, labelled)</h2>
-    <svg id="svgview" class="view" viewBox="0 0 400 400" aria-labelledby="svg-head" data-glossy-uri="tiled://demo/petiole/s3/labels"></svg>
+    <svg id="svgview" class="view" viewBox="0 0 400 400" aria-labelledby="svg-head" data-stem-uri="tiled://demo/petiole/s3/labels"></svg>
     <div class="toolbar" role="toolbar" aria-label="View tools">
       <button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button>Save labels</button>
     </div>
@@ -43,7 +43,7 @@
 </div>
 
 <h2 style="margin-top:18px">Voice targets on this page</h2>
-<p class="lede">Every named element a voice-control tool would offer ("click Save labels"), and that GLOSSY could match a spoken term to.</p>
+<p class="lede">Every named element a voice-control tool would offer ("click Save labels"), and that stem could match a spoken term to.</p>
 <ul class="targets" id="targets"></ul>
 
 <script type="module">
@@ -71,7 +71,7 @@ function drawSvg(strip) {
   const svg = document.getElementById("svgview");
   svg.replaceChildren();
   for (const p of parts) {
-    const g = el("g", strip ? {} : { role: "graphics-symbol", "aria-roledescription": p.term, "data-glossy-item": p.id }, svg);
+    const g = el("g", strip ? {} : { role: "graphics-symbol", "aria-roledescription": p.term, "data-stem-item": p.id }, svg);
     if (!strip) el("title", {}, g).textContent = p.name;
     if (!strip && p.desc) el("desc", {}, g).textContent = p.desc;
     if (p.shape === "circle") el("circle", { cx: C, cy: C, r: p.r, fill: p.fill, stroke: "#5b6b4a", "stroke-width": 1 }, g);
@@ -97,7 +97,7 @@ function drawCanvas() {
 }
 
 const show = (out, d, how) => {
-  out.textContent = d ? `${how}\n` + JSON.stringify(d, null, 1) : `${how}\nnothing GLOSSY can name`;
+  out.textContent = d ? `${how}\n` + JSON.stringify(d, null, 1) : `${how}\nnothing stem can name`;
 };
 function probe(viewId, outId) {
   const view = document.getElementById(viewId), out = document.getElementById(outId);

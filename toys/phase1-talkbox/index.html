@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GLOSSY · Phase 1 · Talk box</title>
+<title>stem · Phase 1 · Talk box</title>
 <style>
   :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
   html, body { overflow-anchor: none; }
@@ -36,7 +36,7 @@
 </style>
 </head>
 <body>
-<h1>GLOSSY · Phase 1 · Talk box</h1>
+<h1>stem · Phase 1 · Talk box</h1>
 <div class="sub">Hold the space bar or the button, speak, release. Each utterance comes back with a transcript and a time for every word.</div>
 
 <fieldset>
@@ -151,7 +151,7 @@ async function openSession() {
   clock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
   clock.onUpdate((e) => { $("offset").textContent = e.offset.toFixed(1); });
   await clock.measure(); clock.start();
-  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`glossy-${session.session_id}`);
+  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`stem-${session.session_id}`);
   uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "talkbox", clock, storage,
     fetch: (...a) => flakyFetch({ upMs: net.delay, failRate: net.failRate })(...a), minBackoffMs: 300, maxBackoffMs: 4000 });
   uploader.onStatus((id, s) => {

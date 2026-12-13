@@ -25,7 +25,7 @@ Out: ontology terms, data coordinates (screen coordinates are the world frame in
 - [x] Event schema v0 (pydantic models `EventIn`, `EventBatch`, `TraceIn`; JSON Schema export comes with the contract in Phase 6).
 - [x] `POST/GET /sessions/{id}/events`; Tiled tables under `<session>/events/`, deduplicated by event id.
 - [x] `clients/js/events.js`: timer-driven 30 Hz pointer sampling (a resting pointer fires no DOM events), rolling buffer, explicit events, batched flush, its own clock for a separate device.
-- [x] `glossy.grounding`: deictic words, order-preserving matching to clicks, dwell detection, pointer fallback; versioned links; `POST .../ground` to re-run.
+- [x] `tegel_stem.grounding`: deictic words, order-preserving matching to clicks, dwell detection, pointer fallback; versioned links; `POST .../ground` to re-run.
 - [x] Clock error injection: the pointer runs as a separate device with its own clock offset, synced or not.
 - [x] Click-and-say toy with timeline, scripted scenario runner, and a guided test for a real person; `scripts/e2e_phase2.py`.
 
@@ -92,7 +92,7 @@ Reported by the tester: some misses were user slips, and on rest prompts the poi
 1. **Rest detection was a speed test** (under 120 px/s for 150 ms). A hand hovering over a shape jitters faster than that. Replaced by a dispersion test as used for eye-tracking fixations (pointer within 40 px for 150 ms, however it jitters) plus a hover test (on one item for 300 ms while wandering on it; a straight pass across an item does not count).
 2. **Clicks made for the previous utterance could be linked** when they fell inside the 1.5 s window before the next utterance's word. Grounding now ignores events and pointer samples from before the previous utterance ended.
 
-Added `glossy diagnose`: every prompted utterance carries its expected answer; for each miss the command reports the cause, sorted into user slips (clicked another shape, clicked on a rest prompt, never reached the shape, said a different sentence) and system misses (outside the time window, never settled, transcript missing or adding a deictic, matching error), and scores both as measured and with user slips set aside.
+Added `stem diagnose`: every prompted utterance carries its expected answer; for each miss the command reports the cause, sorted into user slips (clicked another shape, clicked on a rest prompt, never reached the shape, said a different sentence) and system misses (outside the time window, never settled, transcript missing or adding a deictic, matching error), and scores both as measured and with user slips set aside.
 
 Scripted pointer made human-like (arrives 150 to 800 ms before the word, clicks from 400 ms before to 500 ms after, jitters up to 18 px while hovering). Result with both fixes, 40 utterances: clicks 30/30, rests 30/30, two-target 20/20 (before the fixes, the wobbling pointer gave rests 28/30 and exposed the reused-click fault).
 
@@ -104,7 +104,7 @@ Scripted pointer made human-like (arrives 150 to 800 ms before the word, clicks 
 | Linked by resting the pointer | 14/15 (93 %) | 80 % |
 | Two-target utterances fully right | 9/10 (90 %) | 85 % |
 
-All criteria pass. The tester attributes the gain over the first run to more practised use, so this run measures a practised user on the old rest detector. The fixes (wobble-tolerant rests, no click reuse) target unpractised use and quick back-to-back prompts; a guided run on the new code with `glossy diagnose` is a useful check but not required for acceptance.
+All criteria pass. The tester attributes the gain over the first run to more practised use, so this run measures a practised user on the old rest detector. The fixes (wobble-tolerant rests, no click reuse) target unpractised use and quick back-to-back prompts; a guided run on the new code with `stem diagnose` is a useful check but not required for acceptance.
 
 ## Open questions
 
@@ -121,5 +121,5 @@ All criteria pass. The tester attributes the gain over the first run to more pra
 | 2026-12-04 | Acceptance measured with a guided human run; scripted runs are an upper bound | The scripted pointer is more regular than a person |
 | 2026-12-04 | Rest detection: dispersion (fixation) and hover tests replace the speed threshold | First guided run: a hovering hand wobbles faster than 120 px/s |
 | 2026-12-04 | Grounding ignores events and trace from before the previous utterance ended | A late click for one sentence was linked to the next sentence |
-| 2026-12-04 | Prompts carry their expected answer; `glossy diagnose` separates user slips from system misses | A score alone does not say what to fix |
+| 2026-12-04 | Prompts carry their expected answer; `stem diagnose` separates user slips from system misses | A score alone does not say what to fix |
 | 2026-12-04 | Phase accepted on the second guided run (100 / 93 / 90 %) | All criteria met |

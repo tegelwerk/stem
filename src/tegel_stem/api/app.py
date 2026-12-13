@@ -1,4 +1,4 @@
-"""GLOSSY HTTP API: health, sessions, clock, utterances, result stream, mock controls."""
+"""stem HTTP API: health, sessions, clock, utterances, result stream, mock controls."""
 
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from glossy import __version__
-from glossy.clock import Clock, MockClock
-from glossy.config import Settings
-from glossy.pipeline import Hub, Pipeline
-from glossy.store import (
+from tegel_stem import __version__
+from tegel_stem.clock import Clock, MockClock
+from tegel_stem.config import Settings
+from tegel_stem.pipeline import Hub, Pipeline
+from tegel_stem.store import (
     SESSION_SCHEMA,
     UTTERANCE_SCHEMA,
     MemoryStore,
@@ -42,7 +42,7 @@ from glossy.store import (
     TiledStore,
     UtteranceNotFound,
 )
-from glossy.transcribe import MockTranscriber, Transcriber, default_kind, make_transcriber
+from tegel_stem.transcribe import MockTranscriber, Transcriber, default_kind, make_transcriber
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -235,7 +235,7 @@ def create_app(
             mock_drop_rate=settings.mock_transcribe_drop_rate,
             mock_absorb_pauses=settings.mock_transcribe_absorb_pauses,
         )
-    from glossy import calibration
+    from tegel_stem import calibration
 
     timing, timing_source = calibration.timing_params(
         transcriber.name, transcriber.model, settings.calibration or None
@@ -259,7 +259,7 @@ def create_app(
         yield
         await pipeline.stop()
 
-    app = FastAPI(title="GLOSSY", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="stem", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.state.pipeline = pipeline
     app.state.transcriber = transcriber
@@ -308,9 +308,9 @@ def create_app(
         items = "".join(f'<li><a href="/toys/{t}/">{t}</a></li>' for t in toys)
         note = (
             items
-            or "<li>No toys found. Run from the repository folder or set GLOSSY_STATIC_ROOT.</li>"
+            or "<li>No toys found. Run from the repository folder or set STEM_STATIC_ROOT.</li>"
         )
-        return f"<!doctype html><title>GLOSSY</title><h1>GLOSSY {__version__}</h1><ul>{note}</ul>"
+        return f"<!doctype html><title>stem</title><h1>stem {__version__}</h1><ul>{note}</ul>"
 
     @app.post("/sessions", response_model=SessionOut, status_code=201)
     def create_session(body: SessionCreate, user: User) -> SessionOut:

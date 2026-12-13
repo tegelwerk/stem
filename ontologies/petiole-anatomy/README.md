@@ -1,6 +1,6 @@
 # Petiole anatomy ontology (0.1.0)
 
-A GLOSSY vocabulary for voice annotation of petiole micro-CT, written with grapevine petioles in mind. It has 50 terms: 40 are cross-referenced to an outside ontology and 23 are marked core.
+A stem vocabulary for voice annotation of petiole micro-CT, written with grapevine petioles in mind. It has 50 terms: 40 are cross-referenced to an outside ontology and 23 are marked core.
 
 ## Sources
 
@@ -31,9 +31,9 @@ Ten terms have no outside ID, and each carries a note saying why.
 ## Commands
 
 ```
-glossy ontology validate ontologies/petiole-anatomy/0.1.0.yaml
-glossy ontology prompt   ontologies/petiole-anatomy/0.1.0.yaml
-glossy ontology match    ontologies/petiole-anatomy/0.1.0.yaml "label this as Flo-Am"
+stem ontology validate ontologies/petiole-anatomy/0.1.0.yaml
+stem ontology prompt   ontologies/petiole-anatomy/0.1.0.yaml
+stem ontology match    ontologies/petiole-anatomy/0.1.0.yaml "label this as Flo-Am"
 ```
 
 `validate` checks the following:
@@ -46,4 +46,4 @@ glossy ontology match    ontologies/petiole-anatomy/0.1.0.yaml "label this as Fl
 
 ## Changing it
 
-Bump the version and add a new file; leave old versions in place, because stored links record `name@version`. When a new mishearing turns up in `glossy diagnose` or a benchmark, add it to `misheard`.
+Bump the version and add a new file; leave old versions in place, because stored links record `name@version`. When a new mishearing turns up in `stem diagnose` or a benchmark, add it to `misheard`.

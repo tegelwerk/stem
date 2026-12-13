@@ -1,6 +1,6 @@
-# GLOSSY and the accessibility tree
+# stem and the accessibility tree
 
-GLOSSY runs the accessibility stack in reverse. A screen reader takes what is on screen and speaks it. GLOSSY takes an expert's speech and attaches it to what is on screen. Both need the page to declare what its elements mean, so a page that is already accessible meets part of the GLOSSY application contract (DESIGN.md §8) for free.
+stem runs the accessibility stack in reverse. A screen reader takes what is on screen and speaks it. stem takes an expert's speech and attaches it to what is on screen. Both need the page to declare what its elements mean, so a page that is already accessible meets part of the stem application contract (DESIGN.md §8) for free.
 
 ## What the tree already gives
 
@@ -21,7 +21,7 @@ For drawings, the WAI-ARIA Graphics Module adds three roles:
 | What the pointer is on | Role and accessible name of the element under it | Names are free text, not ontology IDs |
 | Kind of thing | `aria-roledescription` on graphics roles | Free text; match it to ontology terms |
 | Where it sits | Names of the labelled containers above it | None for SVG and DOM views |
-| Which data item | Nothing in ARIA | `data-glossy-item` and `data-glossy-uri` attributes |
+| Which data item | Nothing in ARIA | `data-stem-item` and `data-stem-uri` attributes |
 | Voice commands (level 3) | Named interactive elements, as voice control uses them | Execution still belongs to the page |
 | Canvas and WebGL views | One unnamed element | `hitTest` and `screenToWorld` are still required |
 
@@ -40,15 +40,15 @@ So the leverage is real but partial:
 - `describeAt(root)` and `domHitTest(root)`: plug into `EventLogger`. Its new `describe` option adds the target record to each click.
 - `targets(root)`: every named, meaningful element. This is the list a voice-control tool would offer.
 
-`toys/a11y-probe` shows a labelled SVG petiole section next to the same picture drawn in a canvas. Hover either one to see what GLOSSY can read. A switch strips the ARIA from the SVG.
+`toys/a11y-probe` shows a labelled SVG petiole section next to the same picture drawn in a canvas. Hover either one to see what stem can read. A switch strips the ARIA from the SVG.
 
 ## Routes worth taking next
 
-1. **Accessible names as a grounding cross-check (Phase 3).** Run `glossy ontology match` over the target's name and roledescription. If the expert says "phloem" while resting on an element whose roledescription is phloem, that is agreement and costs nothing. A disagreement is a flag for review.
+1. **Accessible names as a grounding cross-check (Phase 3).** Run `stem ontology match` over the target's name and roledescription. If the expert says "phloem" while resting on an element whose roledescription is phloem, that is agreement and costs nothing. A disagreement is a flag for review.
 2. **Voice commands from the target list (Phase 7, level 3).** "Click Save labels" or "zoom in" resolve against `targets()` the way voice control does, so a page with good names gets commands without writing an `execute` table.
-3. **Level 0 for pages GLOSSY cannot change.** A browser extension can read the browser's own computed tree through the DevTools protocol (`Accessibility.getFullAXTree`, available to extensions with the debugger permission) instead of the JS subset. That gives exact names for any page, including ones built with frameworks.
+3. **Level 0 for pages stem cannot change.** A browser extension can read the browser's own computed tree through the DevTools protocol (`Accessibility.getFullAXTree`, available to extensions with the debugger permission) instead of the JS subset. That gives exact names for any page, including ones built with frameworks.
 4. **Canvas viewers.** The ARIA route for a canvas is fallback DOM: labelled elements kept in step with what is drawn. Few viewers do this. Asking a partner to expose its annotation overlays as labelled SVG is a smaller request, and it makes the viewer more accessible at the same time.
 
 ## Why partners might accept this
 
-Work spent meeting the GLOSSY contract this way also improves the application's accessibility (Section 508, WCAG 2.5.3 "Label in Name"), which facilities must already meet. That turns a GLOSSY integration request into something the partner already has a reason to do.
+Work spent meeting the stem contract this way also improves the application's accessibility (Section 508, WCAG 2.5.3 "Label in Name"), which facilities must already meet. That turns a stem integration request into something the partner already has a reason to do.

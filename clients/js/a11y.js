@@ -1,9 +1,9 @@
-// GLOSSY accessibility bridge.
+// stem accessibility bridge.
 //
 // Pages built to be accessible already say what their elements are: a role
 // (button, img, graphics-symbol, ...) and an accessible name ("Save",
 // "vascular bundle 7"). Screen readers read that out; voice-control tools match
-// spoken words against it. GLOSSY can read the same tree to learn what the
+// spoken words against it. stem can read the same tree to learn what the
 // pointer was on, without the page implementing the full application contract.
 //
 // Pages can read only the DOM, not the browser's computed accessibility tree,
@@ -14,8 +14,8 @@
 // pass computeName from the dom-accessibility-api package.
 //
 // Two attributes connect an element to data in Tiled; ARIA has none for that:
-//   data-glossy-item  item id (segment, peak, object)
-//   data-glossy-uri   Tiled URI of the node the item lives in
+//   data-stem-item  item id (segment, peak, object)
+//   data-stem-uri   Tiled URI of the node the item lives in
 //
 // What this cannot see: anything drawn into a <canvas> or WebGL context. A
 // canvas is one element, so a data viewer still needs hitTest/screenToWorld.
@@ -119,21 +119,21 @@ export function accessibleDescription(el) {
   return desc ? clean(desc.textContent) : "";
 }
 
-// What GLOSSY records about an element: the nearest meaningful element at or
+// What stem records about an element: the nearest meaningful element at or
 // above it, its role, name, description and data reference, and the names of
 // the labelled containers above it (e.g. "Petiole section 3" > "bundle 7").
 export function describe(el, { computeName = accessibleName } = {}) {
   let node = el;
   while (node && node.getAttribute) {
     const r = role(node);
-    if (node.hasAttribute("data-glossy-item") || MEANINGFUL.has(r) || (r && node.getAttribute("aria-label"))) break;
+    if (node.hasAttribute("data-stem-item") || MEANINGFUL.has(r) || (r && node.getAttribute("aria-label"))) break;
     node = node.parentElement;
   }
   if (!node || !node.getAttribute) return null;
   const context = [];
   for (let p = node.parentElement; p && p.getAttribute; p = p.parentElement) {
     const r = role(p);
-    if (r === "graphics-document" || r === "group" || r === "figure" || r === "region" || p.hasAttribute("data-glossy-uri")) {
+    if (r === "graphics-document" || r === "group" || r === "figure" || r === "region" || p.hasAttribute("data-stem-uri")) {
       const n = computeName(p);
       if (n) context.unshift(n);
     }
@@ -143,8 +143,8 @@ export function describe(el, { computeName = accessibleName } = {}) {
     return null;
   };
   return {
-    item: node.getAttribute("data-glossy-item") || null,
-    uri: up("data-glossy-uri"),
+    item: node.getAttribute("data-stem-item") || null,
+    uri: up("data-stem-uri"),
     role: role(node),
     name: computeName(node),
     description: accessibleDescription(node) || null,
@@ -173,14 +173,14 @@ export function describeAt(root, opts = {}) {
 }
 
 // Every named, meaningful element under root: what a voice-control tool would
-// offer as targets ("click Save"), and what GLOSSY can match spoken words to.
+// offer as targets ("click Save"), and what stem can match spoken words to.
 export function targets(root, opts = {}) {
   const { computeName = accessibleName } = opts;
   const out = [];
   const walk = (el) => {
     if (!el.getAttribute || hidden(el)) return;
     const r = role(el);
-    if ((MEANINGFUL.has(r) || el.hasAttribute("data-glossy-item")) && computeName(el)) out.push(describe(el, opts));
+    if ((MEANINGFUL.has(r) || el.hasAttribute("data-stem-item")) && computeName(el)) out.push(describe(el, opts));
     for (const c of el.children || []) walk(c);
   };
   walk(root);

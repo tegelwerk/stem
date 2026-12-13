@@ -23,10 +23,10 @@ function petiolePage() {
   const d = new Doc();
   const h = (t, a, k) => new El(d, t, a, k);
   const phloem = h("path", { d: "M0" });
-  const bundle = h("g", { role: "graphics-symbol", "aria-roledescription": "vascular bundle", "data-glossy-item": "seg-7" }, [
+  const bundle = h("g", { role: "graphics-symbol", "aria-roledescription": "vascular bundle", "data-stem-item": "seg-7" }, [
     h("title", {}, ["bundle 7"]), h("desc", {}, ["Phloem outside, xylem inside"]), phloem,
   ]);
-  const svg = h("svg", { "aria-labelledby": "cap", "data-glossy-uri": "tiled://petiole/s3/labels" }, [bundle]);
+  const svg = h("svg", { "aria-labelledby": "cap", "data-stem-uri": "tiled://petiole/s3/labels" }, [bundle]);
   const cap = h("h2", { id: "cap" }, ["Petiole section 3"]);
   const save = h("button", {}, [h("svg", { "aria-hidden": "true" }), "Save ", h("span", {}, ["labels"])]);
   const zoom = h("button", { "aria-label": "Zoom in" }, ["+"]);

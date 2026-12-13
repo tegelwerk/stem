@@ -5,10 +5,10 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from glossy.api.app import create_app, memory_app
-from glossy.clock import MockClock
-from glossy.config import Settings
-from glossy.store import MemoryStore, TiledStore
+from tegel_stem.api.app import create_app, memory_app
+from tegel_stem.clock import MockClock
+from tegel_stem.config import Settings
+from tegel_stem.store import MemoryStore, TiledStore
 
 from .conftest import AUTH
 
@@ -80,7 +80,7 @@ def test_mock_endpoints_absent_without_mock(client: TestClient) -> None:
 @pytest.mark.tiled
 def test_sessions_in_tiled(tiled_server) -> None:
     uri, key = tiled_server
-    root = f"glossy-test-{uuid.uuid4().hex[:8]}"
+    root = f"stem-test-{uuid.uuid4().hex[:8]}"
     store = TiledStore(uri, key, root=root)
     app = create_app(Settings(serve_toys=False), store=store)
     c = TestClient(app)
@@ -89,12 +89,12 @@ def test_sessions_in_tiled(tiled_server) -> None:
     s = r.json()
     assert s["tiled_uri"].endswith(f"/{root}/sessions/{s['session_id']}")
 
-    # Read back directly through Tiled, not through GLOSSY.
+    # Read back directly through Tiled, not through stem.
     from tiled.client import from_uri
 
     node = from_uri(uri, api_key=key)[root]["sessions"][s["session_id"]]
-    assert node.metadata["glossy"]["name"] == "tiled"
-    assert "glossy-session" in str(node.specs)
+    assert node.metadata["stem"]["name"] == "tiled"
+    assert "stem-session" in str(node.specs)
     dup = c.post("/sessions", json={"session_id": s["session_id"]}, headers=AUTH)
     assert dup.status_code == 409
 

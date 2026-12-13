@@ -33,10 +33,10 @@ test("tiny images (bullets, logos) and full-page backgrounds are ignored", () =>
 });
 
 // Against real pdf.js and the sample paper, when a pdf.js legacy build is at hand:
-//   GLOSSY_PDFJS=/path/to/pdfjs-dist/legacy/build/pdf.mjs node --test ...
-const PDFJS = process.env.GLOSSY_PDFJS;
+//   STEM_PDFJS=/path/to/pdfjs-dist/legacy/build/pdf.mjs node --test ...
+const PDFJS = process.env.STEM_PDFJS;
 const PAPER = new URL("../../../toys/pdf-annotate/paper/main.pdf", import.meta.url);
-test("sample paper: both figures found with their numbers", { skip: !PDFJS && "set GLOSSY_PDFJS to run" }, async () => {
+test("sample paper: both figures found with their numbers", { skip: !PDFJS && "set STEM_PDFJS to run" }, async () => {
   const pdfjs = await import(PDFJS);
   const doc = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(PAPER)), verbosity: 0 }).promise;
   const found = [];

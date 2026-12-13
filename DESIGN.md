@@ -1,10 +1,10 @@
-# GLOSSY — Design
+# stem — Design
 
 **G**rounded **L**anguage, **O**ntology and **S**peech for **S**cientific imager**Y**
 
 Version 0.1 · 2026-12-04 · Peter Zwart
 
-An expert walking through a 2D or 3D image stack knows what each region is and why. Speech while pointing captures both, at the speed of talking. GLOSSY records push-to-talk audio, transcribes it with word-level timing, matches the words against a preloaded ontology, and links each word span to the data items the expert was pointing at. The output is grounded annotation: a region or segment, an ontology term, and the expert's own words, ready to export as training data.
+An expert walking through a 2D or 3D image stack knows what each region is and why. Speech while pointing captures both, at the speed of talking. stem records push-to-talk audio, transcribes it with word-level timing, matches the words against a preloaded ontology, and links each word span to the data items the expert was pointing at. The output is grounded annotation: a region or segment, an ontology term, and the expert's own words, ready to export as training data.
 
 ## 1. Purpose
 
@@ -14,7 +14,7 @@ An expert walking through a 2D or 3D image stack knows what each region is and w
 
 ## 2. Scope
 
-GLOSSY is domain-agnostic infrastructure. It knows nothing about samples, organelles or spectra until a session loads an ontology.
+stem is domain-agnostic infrastructure. It knows nothing about samples, organelles or spectra until a session loads an ontology.
 
 In scope:
 
@@ -38,12 +38,12 @@ Out of scope:
 
 ```mermaid
 flowchart TB
-  subgraph Apps["Partner applications (implement the GLOSSY contract)"]
+  subgraph Apps["Partner applications (implement the stem contract)"]
     V[Image and spectral viewer]
     P[Phone capture page]
     L[Logbook page]
   end
-  subgraph Svc["GLOSSY service"]
+  subgraph Svc["stem service"]
     API[API and sessions<br/>uploads, clock sync, session terms]
     T[(Tiled store, append-only<br/>audio, utterances, events, traces)]
     S1[1 Transcribe<br/>Whisper, word times]
@@ -104,7 +104,7 @@ The configuration serves twice: its terms and aliases form the transcription pro
 
 ## 6. Capture
 
-Capture is specified by GLOSSY and implemented by the partner application under the application contract (section 8).
+Capture is specified by stem and implemented by the partner application under the application contract (section 8).
 
 - **Push-to-talk.** Holding a key (space bar by default) or a button records; release ends it. One press is one utterance (Opus in WebM, or what Safari supports). The application stamps press start and end and generates the utterance ID, so retried uploads are idempotent.
 - **Events.** Clicks, selections, picks, box, sphere and polygon placement, range selection, view-state changes and command results, each in world coordinates.
@@ -132,23 +132,23 @@ A pointer position is useful only if it says which data item it touched and wher
 
 ## 8. Application contract
 
-The display layer belongs to the partner application. GLOSSY defines the contract the application must meet and ships the tests that check it; how the application meets it is work on the application side.
+The display layer belongs to the partner application. stem defines the contract the application must meet and ships the tests that check it; how the application meets it is work on the application side.
 
 1. **Session protocol.** Join a session, run clock sync, put session ID and client ID on every record, upload each utterance under its client-generated UUID.
 2. **Layer declaration.** As in section 7.
 3. **Event schema.** A JSON Schema per event type: view-state change, pointer sample, click, selection, pick, box, sphere, polygon, range, command result. Each event carries world coordinates or a ray, the pointer footprint, and the URIs of the layers it touches. Screen coordinates are optional.
 4. **Query and command interface.** `screenToWorld`, `pick`, `viewState`, and `execute(command)` for applications that accept voice commands.
 
-| Level | The application implements | GLOSSY can then resolve |
+| Level | The application implements | stem can then resolve |
 | --- | --- | --- |
 | 0 Capture | Session protocol and audio upload | Words and timing; screen positions if sent |
 | 1 Located | Level 0, layer declaration, `screenToWorld`, view-state and pointer events | Data coordinates and Tiled items at any zoom, pan or pyramid level |
 | 2 Annotating | Level 1, `pick`, annotation events (box, sphere, polygon, segment set, range) | Grounded annotations ready for export |
 | 3 Interactive | Level 2 and `execute(command)`, each outcome logged | Voice commands that change the application |
 
-**Accessibility route.** A page that is already accessible meets part of this contract. The element under the pointer has a role and an accessible name in the browser's accessibility tree, and SVG views can mark parts with the WAI-ARIA graphics roles. GLOSSY reads these, adds `data-glossy-item` and `data-glossy-uri` for the data reference, and uses named interactive elements as voice-command targets. Canvas and WebGL views get nothing from the tree for the image itself and still need `screenToWorld`. See docs/ACCESSIBILITY.md.
+**Accessibility route.** A page that is already accessible meets part of this contract. The element under the pointer has a role and an accessible name in the browser's accessibility tree, and SVG views can mark parts with the WAI-ARIA graphics roles. stem reads these, adds `data-stem-item` and `data-stem-uri` for the data reference, and uses named interactive elements as voice-command targets. Canvas and WebGL views get nothing from the tree for the image itself and still need `screenToWorld`. See docs/ACCESSIBILITY.md.
 
-GLOSSY delivers the specification, the JSON Schemas and a conformance suite. The suite validates events against the schemas, replays logged view states against declared transforms, and checks that a screen-to-world round trip stays within half a pixel at every zoom and pyramid level. The session records each application's declared level and last conformance result, so exports can filter on how far a link can be trusted. Tools that cannot be modified can reach level 0 through a browser extension.
+stem delivers the specification, the JSON Schemas and a conformance suite. The suite validates events against the schemas, replays logged view states against declared transforms, and checks that a screen-to-world round trip stays within half a pixel at every zoom and pyramid level. The session records each application's declared level and last conformance result, so exports can filter on how far a link can be trusted. Tools that cannot be modified can reach level 0 through a browser extension.
 
 ## 9. Processing pipeline
 
@@ -159,7 +159,7 @@ Each utterance passes through four queued stages. Each writes a new derived reco
 3. **Extract.** Rules first: exact and fuzzy matches of aliases and command patterns. Soft matching then goes through LiteLLM to whichever model is configured, constrained to the output schema. Each extraction carries its word span, linked event IDs and the model name LiteLLM reports.
 4. **Resolve.** Combine grounding and extraction into draft annotations: target, term, qualifiers, verbatim words. Commands are flagged for the application to execute; the outcome comes back as an event.
 
-**Worked example.** The expert says "these are lipid droplets, and this one is probably a vacuole". A sphere placed 0.4 s before "these" covers segments 112, 118 and 131; a click on segment 204 falls 0.2 s after "this one". GLOSSY returns segments 112, 118 and 131 as lipid droplet, and segment 204 as vacuole with confidence "probably". Both point to the same utterance and keep the full sentence.
+**Worked example.** The expert says "these are lipid droplets, and this one is probably a vacuole". A sphere placed 0.4 s before "these" covers segments 112, 118 and 131; a click on segment 204 falls 0.2 s after "this one". stem returns segments 112, 118 and 131 as lipid droplet, and segment 204 as vacuole with confidence "probably". Both point to the same utterance and keep the full sentence.
 
 ## 10. API
 
@@ -225,7 +225,7 @@ Pass thresholds are agreed before the run.
 
 ## 13. Deployment
 
-First target is a single DGX Spark (Linux aarch64): the GLOSSY API, a Tiled server as the single store, LiteLLM as the router to the soft-matching model, and one GPU worker for transcription. The transcription backend sits behind an interface so a Mac can run mlx-whisper or whisper.cpp for development. On the Spark, check first for a CUDA aarch64 build of CTranslate2; otherwise run Whisper through PyTorch in an NVIDIA NGC container. Use a Python venv rather than mamba.
+First target is a single DGX Spark (Linux aarch64): the stem API, a Tiled server as the single store, LiteLLM as the router to the soft-matching model, and one GPU worker for transcription. The transcription backend sits behind an interface so a Mac can run mlx-whisper or whisper.cpp for development. On the Spark, check first for a CUDA aarch64 build of CTranslate2; otherwise run Whisper through PyTorch in an NVIDIA NGC container. Use a Python venv rather than mamba.
 
 ## 14. Risks
 
@@ -242,7 +242,7 @@ First target is a single DGX Spark (Linux aarch64): the GLOSSY API, a Tiled serv
 
 - Does a spoken label apply to every instance of a segment class, or only instances inside the box or sphere?
 - What review step sits between extraction and export: none, spot check, or confirm-each?
-- Event wire format: OpenTelemetry browser conventions or a GLOSSY schema?
+- Event wire format: OpenTelemetry browser conventions or a stem schema?
 - Pass thresholds for the MVP test.
 
 ## 16. Phased plan

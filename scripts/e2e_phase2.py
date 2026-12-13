@@ -1,8 +1,8 @@
 """End-to-end, scored check of Phase 2 in a headless browser.
 
-Needs a running GLOSSY with the mock transcriber:
+Needs a running stem with the mock transcriber:
 
-    glossy serve --mock --transcriber mock --port 8443
+    stem serve --mock --transcriber mock --port 8443
 
 The Click-and-say page plays scripted utterances through the mock microphone
 while a scripted pointer, driven by real pointer events on the canvas, clicks

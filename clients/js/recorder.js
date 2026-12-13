@@ -1,4 +1,4 @@
-// GLOSSY push-to-talk recorder (Phase 1).
+// stem push-to-talk recorder (Phase 1).
 //
 // Hold a key (space by default) or a button to record; release to finish.
 // Each press produces one clip: { id, blob, mime, pressStart, pressEnd, audioStart }

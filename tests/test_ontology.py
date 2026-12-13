@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from glossy import ontology as ont
+from tegel_stem import ontology as ont
 
 PETIOLE = Path(__file__).parents[1] / "ontologies" / "petiole-anatomy" / "0.1.0.yaml"
 

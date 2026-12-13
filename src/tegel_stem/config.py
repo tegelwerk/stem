@@ -1,4 +1,4 @@
-"""Service settings, read from environment variables prefixed with GLOSSY_."""
+"""Service settings, read from environment variables prefixed with STEM_."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="GLOSSY_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="STEM_", env_file=".env", extra="ignore")
 
     # Tiled store
     tiled_uri: str = "http://127.0.0.1:8001"
     tiled_api_key: str | None = None
-    tiled_root: str = "glossy"
+    tiled_root: str = "stem"
 
     # Bearer tokens accepted by the API, as "token:user" pairs separated by commas.
     # Phase 0 stub; replaced by real authentication later.
@@ -37,12 +37,12 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "default"
     transcribe_prompt: str = ""
     workers: int = 1
-    # Move each word's start to where its sound begins (see glossy.onsets).
+    # Move each word's start to where its sound begins (see tegel_stem.onsets).
     refine_onsets: bool = True
     # Run one short silent clip through the model at startup so the first
     # real utterance does not wait for the model to load.
     warmup: bool = True
-    # Calibration file written by `glossy calibrate`; empty: ~/.glossy/calibration.json
+    # Calibration file written by `stem calibrate`; empty: ~/.stem/calibration.json
     calibration: str = ""
     # Mock transcriber faults
     mock_transcribe_delay_ms: float = 0.0

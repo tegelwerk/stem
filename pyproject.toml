@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "glossy"
+name = "tegel-stem"
 version = "0.0.1"
-description = "GLOSSY: Grounded Language, Ontology and Speech for Scientific imagerY"
+description = "stem: push-to-talk voice capture, transcription and grounding of spoken remarks to what is on screen, stored in Tiled (part of tegelwerk)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "BSD-3-Clause" }
@@ -36,10 +36,10 @@ dev = [
 ]
 
 [project.scripts]
-glossy = "glossy.cli:main"
+stem = "tegel_stem.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/glossy"]
+packages = ["src/tegel_stem"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,9 +56,9 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "scripts/*" = ["E501"]
-"src/glossy/bench.py" = ["E501"]
-"src/glossy/grounding.py" = ["E501"]
-"src/glossy/diagnose.py" = ["E501"]
+"src/tegel_stem/bench.py" = ["E501"]
+"src/tegel_stem/grounding.py" = ["E501"]
+"src/tegel_stem/diagnose.py" = ["E501"]
 "tests/test_latex.py" = ["E501"]
 
 [tool.mypy]

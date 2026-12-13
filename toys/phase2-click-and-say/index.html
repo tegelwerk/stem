@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GLOSSY · Phase 2 · Click and say</title>
+<title>stem · Phase 2 · Click and say</title>
 <style>
   :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
   html, body { overflow-anchor: none; }
@@ -34,7 +34,7 @@
 </style>
 </head>
 <body>
-<h1>GLOSSY · Phase 2 · Click and say</h1>
+<h1>stem · Phase 2 · Click and say</h1>
 <div class="sub">Hold space and point: click a shape, or rest the pointer on it, and say "this one", "that one". Each "this" and "that" is linked to the shape you meant.</div>
 
 <fieldset>
@@ -150,7 +150,7 @@ function src() { return document.querySelector("input[name=src]:checked").value;
 function pressContext() {
   ptrPressStart = logger.now();
   if (guided && !pendingTruth) pendingTruth = guided.steps[guided.i];
-  // The expected answer travels with the utterance, so `glossy diagnose` can
+  // The expected answer travels with the utterance, so `stem diagnose` can
   // explain each miss from the server's records.
   const prompt = pendingTruth
     ? { prompt: { text: pendingTruth.text, mode: pendingTruth.mode, targets: pendingTruth.targets, kind: scripted ? "scripted" : "guided" } }
@@ -206,7 +206,7 @@ async function openSession() {
   micClock = new ClockSync({ baseUrl: base, sessionId: session.session_id, token, intervalMs: 60000 });
   await micClock.measure(); micClock.start();
   await makePointerDevice();
-  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`glossy-${session.session_id}`);
+  const storage = params.get("storage") === "memory" || !globalThis.indexedDB ? new MemoryStorage() : new IndexedDBStorage(`stem-${session.session_id}`);
   uploader = new Uploader({ baseUrl: base, sessionId: session.session_id, token, clientId: "microphone", clock: micClock, storage, minBackoffMs: 300 });
   uploader.onStatus((id, s) => { const row = rows.get(id); if (row) { row.status = s.state === "sent" ? "transcribing" : s.state; render(id); } });
   stream = new ResultStream({ baseUrl: base, sessionId: session.session_id, token }).connect();

@@ -14,15 +14,15 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from glossy.clock import Clock
-from glossy.store import TRANSCRIPT_SCHEMA, Store
-from glossy.transcribe import Transcriber
+from tegel_stem.clock import Clock
+from tegel_stem.store import TRANSCRIPT_SCHEMA, Store
+from tegel_stem.transcribe import Transcriber
 
-log = logging.getLogger("glossy.pipeline")
+log = logging.getLogger("tegel_stem.pipeline")
 
 
 def _refine(audio: bytes, mime: str | None, words: list[dict[str, Any]], params: dict[str, float]):  # type: ignore[no-untyped-def]  # noqa: E501
-    from glossy.onsets import decode_pcm, refine_words
+    from tegel_stem.onsets import decode_pcm, refine_words
 
     pcm = decode_pcm(audio, mime)
     if pcm is None:
@@ -233,7 +233,7 @@ class Pipeline:
         self, sid: str, uid: str, transcript: dict[str, Any] | None = None
     ) -> dict[str, Any]:
         """Link deictic words to events and pointer trace; store a new links version."""
-        from glossy.grounding import DEFAULTS, ground, links_record
+        from tegel_stem.grounding import DEFAULTS, ground, links_record
 
         if transcript is None:
             trs = await asyncio.to_thread(self.store.get_transcripts, sid, uid)
@@ -257,7 +257,7 @@ class Pipeline:
             trace = [x for x in trace if x["t_ms"] >= floor]
         links = ground(words, events, trace, self.grounding_params)
         record = links_record(links, self.grounding_params)
-        from glossy.clauses import segment
+        from tegel_stem.clauses import segment
 
         record["clauses"] = segment(words, record["links"])
         record.update(

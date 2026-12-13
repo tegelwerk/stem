@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from glossy.mock import scripted_utterance
-from glossy.onsets import SR, decode_pcm, refine_words
+from tegel_stem.mock import scripted_utterance
+from tegel_stem.onsets import SR, decode_pcm, refine_words
 
 
 def test_refine_recovers_onsets_after_pauses() -> None:
@@ -67,8 +67,8 @@ def test_jittered_ends_do_not_capture_previous_word() -> None:
     """Whisper-like starts plus jittered ends: the previous word's tail must not win."""
     import itertools
 
-    from glossy.bench import GAPS_MS, TIMING, match_errors, timing_clip, timing_stats
-    from glossy.transcribe import MockTranscriber
+    from tegel_stem.bench import GAPS_MS, TIMING, match_errors, timing_clip, timing_stats
+    from tegel_stem.transcribe import MockTranscriber
 
     tr = MockTranscriber(noise_ms=60, absorb_pauses=1, seed=7)
     errs: list[float] = []

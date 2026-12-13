@@ -1,4 +1,4 @@
-// GLOSSY text grounding.
+// stem text grounding.
 //
 // The image toys ground "this" to a shape or segment. Here the target is a
 // span of text on the page: the word the pointer rests on, or a selection made
@@ -91,7 +91,7 @@ export function expand(text, start, end, unit) {
 export const UNITS = { word: "word", words: "word", sentence: "sentence", sentences: "sentence", line: "sentence",
   paragraph: "paragraph", paragraphs: "paragraph", section: "paragraph" };
 
-// Turn a GLOSSY link (word "this", item "t:120-131") and the words that follow
+// Turn a stem link (word "this", item "t:120-131") and the words that follow
 // it into a Web Annotation target; a unit noun right after the deictic widens
 // the span ("this sentence").
 export function linkTarget(text, link, transcriptWords = [], source = null, page = null) {
@@ -117,7 +117,7 @@ function caretAt(doc, x, y) {
   return null;
 }
 
-// A block of text on the page (an article, a log, a protocol) that GLOSSY can
+// A block of text on the page (an article, a log, a protocol) that stem can
 // point into. Coordinates are relative to the element, as for EventLogger.
 export class TextSurface {
   // id: prefix for item ids when a page has several surfaces ("p3").
@@ -128,7 +128,7 @@ export class TextSurface {
   constructor(root, { source = null, id = null, page = null, separateElements = false } = {}) {
     this.root = root;
     this.doc = root.ownerDocument;
-    this.source = source || root.getAttribute?.("data-glossy-uri") || this.doc.location?.href || null;
+    this.source = source || root.getAttribute?.("data-stem-uri") || this.doc.location?.href || null;
     Object.assign(this, { id, page, separateElements });
     this.reindex();
   }
@@ -214,7 +214,7 @@ export class TextSurface {
     return { start: s, end: e, item: spanItem(s, e, this.id), text: this.text.slice(s, e), selector: selectors(this.text, s, e, this.page) };
   }
 
-  // Log selections as "select" events: GLOSSY already treats them like clicks.
+  // Log selections as "select" events: stem already treats them like clicks.
   bindSelection(logger) {
     let last = null;
     const done = () => {

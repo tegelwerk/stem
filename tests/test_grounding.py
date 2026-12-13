@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from glossy.grounding import _align, dwells, ground
+from tegel_stem.grounding import _align, dwells, ground
 
 
 def words(*spec):

@@ -1,4 +1,4 @@
-// GLOSSY result stream (Phase 1): a WebSocket per session that reconnects.
+// stem result stream (Phase 1): a WebSocket per session that reconnects.
 // Messages: {type: "hello"} on connect, {type: "utterance", utterance} on status
 // changes, {type: "transcript", utterance, transcript} when a transcript is ready.
 

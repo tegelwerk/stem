@@ -17,7 +17,7 @@ In:
 - Client registration with declared level; level and last conformance result stored per session.
 - Conformance suite: schema validation, replay of view states against declared transforms, round-trip test, level checks.
 - Export to W3C Web Annotation and RO-Crate with PROV-O provenance; export filter on conformance level.
-- Decision on wire format (OpenTelemetry conventions or GLOSSY schema).
+- Decision on wire format (OpenTelemetry conventions or stem schema).
 
 Out: new display features.
 

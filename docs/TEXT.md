@@ -1,6 +1,6 @@
 # Annotating text
 
-GLOSSY grounds speech to text on a page the same way it grounds speech to image items. The target is a span of characters rather than a segment, so an expert can talk through a paper, protocol, logbook or report while pointing at it.
+stem grounds speech to text on a page the same way it grounds speech to image items. The target is a span of characters rather than a segment, so an expert can talk through a paper, protocol, logbook or report while pointing at it.
 
 ## How a span becomes an item
 
@@ -23,11 +23,11 @@ Each link becomes a W3C Web Annotation target with two selectors:
 - `TextPositionSelector {start, end}`: exact, but it breaks if the text changes.
 - `TextQuoteSelector {exact, prefix, suffix}`: re-anchors after edits. `anchor()` finds every occurrence of the exact text and keeps the one whose prefix and suffix still match best.
 
-The body is the transcript. The page or document URI is the target source, taken from `data-glossy-uri` on the element when it is set.
+The body is the transcript. The page or document URI is the target source, taken from `data-stem-uri` on the element when it is set.
 
 ## Toy
 
-`toys/text-annotate` has three paragraphs of petiole anatomy and works with the microphone or mock speech. Hovering shows which word GLOSSY would ground to. When the server's links come back, they are highlighted in place: blue for spans, violet for widened sentences or paragraphs. The page also shows the Web Annotation JSON of the last utterance.
+`toys/text-annotate` has three paragraphs of petiole anatomy and works with the microphone or mock speech. Hovering shows which word stem would ground to. When the server's links come back, they are highlighted in place: blue for spans, violet for widened sentences or paragraphs. The page also shows the Web Annotation JSON of the last utterance.
 
 ## PDFs
 
@@ -54,17 +54,17 @@ Limits:
 - **Boxes.** Shift-drag draws a box, logged as a `box` event with item `p2/box:x,y,w,h` (PDF points from the top left) and the figure it falls in. A box is how to say "this peak" or "this region" inside a figure.
 - **Missing figures.** Figures drawn straight into the page content (TikZ, some plotting backends) are not found. Boxing them by hand still works.
 
-Against real pdf.js and the sample paper, detection finds both figures with their numbers: the PNG on page 1 and the vector PDF on page 2. Run that test with `GLOSSY_PDFJS=<pdfjs-dist>/legacy/build/pdf.mjs node --test clients/js/test/`.
+Against real pdf.js and the sample paper, detection finds both figures with their numbers: the PNG on page 1 and the vector PDF on page 2. Run that test with `STEM_PDFJS=<pdfjs-dist>/legacy/build/pdf.mjs node --test clients/js/test/`.
 
 ## Clauses
 
-One utterance often holds several remarks. The server splits each transcript into clauses (`glossy.clauses`) and stores them with the links:
+One utterance often holds several remarks. The server splits each transcript into clauses (`tegel_stem.clauses`) and stores them with the links:
 
 - A sentence end closes a clause.
 - A connector ("and", "also", "then", "but", ...) or a comma opens a new clause, when a deictic follows within two words and the clause so far already says something about its own deictic. "this is phloem and this is xylem" splits; "this and this are phloem" does not.
 - A clause with no deictic of its own ("Cut it in half.") joins its neighbour.
 
-The PDF toy exports one Web Annotation per clause. The body is the clause, and the targets are all the links in that clause: text spans, figures and boxes. The whole utterance travels along as `glossy:utterance`.
+The PDF toy exports one Web Annotation per clause. The body is the clause, and the targets are all the links in that clause: text spans, figures and boxes. The whole utterance travels along as `stem:utterance`.
 
 ## Not done yet
 

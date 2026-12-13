@@ -1,11 +1,11 @@
 """Per-machine calibration profiles.
 
 A calibration file holds one profile per transcriber ("backend:model"), each
-with the word-timing parameters that ``glossy calibrate`` found best on that
+with the word-timing parameters that ``stem calibrate`` found best on that
 machine, plus the measurements behind them. The server loads the file at
 startup and uses the profile that matches its transcriber.
 
-Default location: ~/.glossy/calibration.json (override with GLOSSY_CALIBRATION).
+Default location: ~/.stem/calibration.json (override with STEM_CALIBRATION).
 """
 
 from __future__ import annotations
@@ -15,13 +15,11 @@ import os
 from pathlib import Path
 from typing import Any
 
-from glossy.onsets import DEFAULT_PARAMS
+from tegel_stem.onsets import DEFAULT_PARAMS
 
 
 def default_path() -> Path:
-    return Path(
-        os.environ.get("GLOSSY_CALIBRATION") or Path.home() / ".glossy" / "calibration.json"
-    )
+    return Path(os.environ.get("STEM_CALIBRATION") or Path.home() / ".stem" / "calibration.json")
 
 
 def profile_key(backend: str, model: str) -> str:

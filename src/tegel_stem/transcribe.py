@@ -9,7 +9,7 @@ word-level timings in milliseconds from the start of the clip. Backends:
                       for CPU fallback
 - ``mlx-whisper``     Apple Silicon (Metal) Whisper; the choice on a Mac
 
-Backends are chosen with GLOSSY_TRANSCRIBER and created lazily, so the service
+Backends are chosen with STEM_TRANSCRIBER and created lazily, so the service
 imports without any model installed.
 """
 

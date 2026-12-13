@@ -1,4 +1,4 @@
-# GLOSSY — Phased implementation plan
+# stem — Phased implementation plan
 
 Each phase ends with a deliverable that runs in a small toy application and a test that decides whether the phase is done. Each phase has its own document so it can be amended after the phase closes without touching the others. Section numbers such as §7 refer to [DESIGN.md](../../DESIGN.md).
 
@@ -24,10 +24,10 @@ Each phase ends with a deliverable that runs in a small toy application and a te
 ## Repository layout (target)
 
 ```
-glossy/
+stem/
   DESIGN.md
   docs/phases/            this plan
-  glossy/                 Python service package
+  stem/                 Python service package
     api/                  FastAPI app
     store/                Tiled access
     workers/              transcription, grounding, extraction, resolution

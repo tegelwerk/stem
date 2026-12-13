@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GLOSSY · annotate a PDF</title>
+<title>stem · annotate a PDF</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/web/pdf_viewer.css">
 <style>
   :root { --ink: #1d2230; --muted: #667085; --rule: #d0d5dd; --bg: #fafaf7; }
@@ -19,9 +19,9 @@
   .pageNo { position: absolute; top: -2px; left: -34px; font-size: 11px; color: var(--muted); }
   #ptt { font: inherit; font-size: 16px; padding: 10px 18px; border-radius: 8px; border: 1px solid var(--rule); background: white; width: 100%; margin-bottom: 10px; }
   #ptt.rec { background: #c2410c; color: white; }
-  ::highlight(glossy-hover) { background-color: #fde68a99; }
-  ::highlight(glossy-link) { background-color: #93c5fd99; }
-  ::highlight(glossy-widened) { background-color: #c4b5fd99; }
+  ::highlight(stem-hover) { background-color: #fde68a99; }
+  ::highlight(stem-link) { background-color: #93c5fd99; }
+  ::highlight(stem-widened) { background-color: #c4b5fd99; }
   .row { border-top: 1px solid var(--rule); padding: 8px 0; font-size: 14px; }
   .figbox { position: absolute; border: 1.5px dashed transparent; pointer-events: none; border-radius: 3px; }
   .figbox span { position: absolute; top: -18px; left: 0; font-size: 11px; background: #1d2230; color: white; padding: 0 5px; border-radius: 3px; display: none; }
@@ -60,7 +60,7 @@
     <div id="rows"></div>
     <h2>Web Annotation export</h2>
     <button id="download" disabled>Download all annotations (JSON)</button>
-    <p class="meta">For a LaTeX paper: <code>glossy latex edit &lt;tex folder&gt; --pdf main.pdf --annotations glossy-annotations.json --model …</code></p>
+    <p class="meta">For a LaTeX paper: <code>proef latex edit &lt;tex folder&gt; --pdf main.pdf --annotations stem-annotations.json --model …</code></p>
     <pre id="export">nothing yet</pre>
     <div id="log"></div>
   </div>
@@ -88,7 +88,7 @@ const pageInfo = new Map(); // page number -> {div, figures, boxes}
 let set = null, source = null, session, clock, uploader, stream, logger, mock = null, pressAt = 0, unbind = [];
 const rows = new Map();
 const allAnnotations = [];
-const marks = { "glossy-link": [], "glossy-widened": [] };
+const marks = { "stem-link": [], "stem-widened": [] };
 const ptt = new PushToTalk({ keepStream: true });
 const hl = globalThis.CSS?.highlights;
 
@@ -185,13 +185,13 @@ $("pages").addEventListener("pointermove", (e) => {
   if (!set) return;
   const r = $("pages").getBoundingClientRect();
   const w = set.wordAt(e.clientX - r.left, e.clientY - r.top);
-  paint("glossy-hover", w ? [{ surface: w.surface.id, start: w.start, end: w.end }] : []);
+  paint("stem-hover", w ? [{ surface: w.surface.id, start: w.start, end: w.end }] : []);
   const f = w ? null : figureHit(e.clientX, e.clientY)?.figure;
   if (f !== hoverFig) { hoverFig?.el.classList.remove("hover"); f?.el.classList.add("hover"); hoverFig = f; }
 });
-$("pages").addEventListener("pointerleave", () => { paint("glossy-hover", []); hoverFig?.el.classList.remove("hover"); hoverFig = null; });
+$("pages").addEventListener("pointerleave", () => { paint("stem-hover", []); hoverFig?.el.classList.remove("hover"); hoverFig = null; });
 
-// Shift-drag draws a box: a "box" event for the region (GLOSSY treats it like a click).
+// Shift-drag draws a box: a "box" event for the region (stem treats it like a click).
 let drag = null;
 $("pages").addEventListener("pointerdown", (e) => {
   if (!e.shiftKey || !logger) return;
@@ -290,7 +290,7 @@ function render(id) {
 function exportAnnotations(row) {
   return row.clauses.filter((c) => c.targets.length).map((c, k) => ({
     "@context": "http://www.w3.org/ns/anno.jsonld",
-    id: `urn:glossy:${row.utterance.utterance_id}:${k}`,
+    id: `urn:stem:${row.utterance.utterance_id}:${k}`,
     type: "Annotation",
     motivation: "commenting",
     created: new Date().toISOString(),
@@ -298,12 +298,12 @@ function exportAnnotations(row) {
     target: c.targets.map((t) => ({
       source: t.source,
       selector: t.selector,
-      "glossy:kind": t.kind,
-      ...(t.figure ? { "glossy:figure": t.figure } : {}),
-      "glossy:rects": t.rects,
-      "glossy:link": { word: t.word, word_index: t.word_index, method: t.method, unit: t.unit },
+      "stem:kind": t.kind,
+      ...(t.figure ? { "stem:figure": t.figure } : {}),
+      "stem:rects": t.rects,
+      "stem:link": { word: t.word, word_index: t.word_index, method: t.method, unit: t.unit },
     })),
-    "glossy:utterance": { id: row.utterance.utterance_id, text: row.transcript.text },
+    "stem:utterance": { id: row.utterance.utterance_id, text: row.transcript.text },
   }));
 }
 
@@ -341,7 +341,7 @@ $("open").onclick = async () => {
       row.targets = row.clauses.flatMap((c) => c.targets);
       row.status = row.targets.length ? "done" : "nothing linked (say “this” while pointing)";
       for (const t of row.targets) {
-        if (t.kind === "text") marks[t.unit === "span" ? "glossy-link" : "glossy-widened"].push({ surface: t.surface, start: t.start, end: t.end });
+        if (t.kind === "text") marks[t.unit === "span" ? "stem-link" : "stem-widened"].push({ surface: t.surface, start: t.start, end: t.end });
         if (t.kind === "figure") t.fig.el.classList.add("linked");
       }
       for (const [name, spans] of Object.entries(marks)) paint(name, spans);
@@ -363,7 +363,7 @@ $("open").onclick = async () => {
 $("download").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(allAnnotations, null, 1)], { type: "application/json" }));
-  a.download = "glossy-annotations.json";
+  a.download = "stem-annotations.json";
   a.click();
 };
 

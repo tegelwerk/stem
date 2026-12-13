@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from glossy.mock import scripted_utterance
+from tegel_stem.mock import scripted_utterance
 
 from .test_events import client, links_for, session, upload, word_t
 

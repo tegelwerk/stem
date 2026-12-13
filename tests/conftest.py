@@ -21,10 +21,10 @@ def _free_port() -> int:
 
 @pytest.fixture(scope="session")
 def tiled_server(tmp_path_factory: pytest.TempPathFactory):
-    """A temporary writable Tiled server, or the one in GLOSSY_TEST_TILED_URI."""
-    uri = os.environ.get("GLOSSY_TEST_TILED_URI")
+    """A temporary writable Tiled server, or the one in STEM_TEST_TILED_URI."""
+    uri = os.environ.get("STEM_TEST_TILED_URI")
     if uri:
-        yield uri, os.environ.get("GLOSSY_TEST_TILED_API_KEY")
+        yield uri, os.environ.get("STEM_TEST_TILED_API_KEY")
         return
     missing = [m for m in ("sqlalchemy", "tiled.server") if importlib.util.find_spec(m) is None]
     if missing:

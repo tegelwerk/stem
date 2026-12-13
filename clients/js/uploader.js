@@ -1,4 +1,4 @@
-// GLOSSY upload queue (Phase 1).
+// stem upload queue (Phase 1).
 //
 // Every clip is saved locally first, then uploaded with PUT
 // /sessions/{session}/utterances/{id}, and retried with backoff until the server
@@ -17,7 +17,7 @@ export class MemoryStorage {
 }
 
 export class IndexedDBStorage {
-  constructor(name = "glossy-uploads") { this.name = name; this._db = null; }
+  constructor(name = "stem-uploads") { this.name = name; this._db = null; }
   _open() {
     if (this._db) return this._db;
     this._db = new Promise((resolve, reject) => {

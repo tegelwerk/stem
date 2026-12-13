@@ -1,8 +1,8 @@
 """End-to-end check of the Phase 1 Talk box in a headless browser, with mocks.
 
-Needs a running GLOSSY with the mock transcriber, e.g.
+Needs a running stem with the mock transcriber, e.g.
 
-    glossy serve --mock --transcriber mock --port 8443
+    stem serve --mock --transcriber mock --port 8443
 
 and Playwright. The browser records the mock microphone (tones on a schedule),
 uploads real WebM/Opus clips, and the mock transcriber returns the script sent

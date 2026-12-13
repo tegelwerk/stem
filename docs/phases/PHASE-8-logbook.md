@@ -6,7 +6,7 @@
 
 ## Goal
 
-Bring GLOSSY to the beamline: quick voice notes from a phone, filed against the active sample, with the active sample switched by voice.
+Bring stem to the beamline: quick voice notes from a phone, filed against the active sample, with the active sample switched by voice.
 
 ## Scope
 

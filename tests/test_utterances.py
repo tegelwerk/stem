@@ -7,12 +7,12 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from glossy.api.app import create_app
-from glossy.clock import MockClock
-from glossy.config import Settings
-from glossy.mock import scripted_utterance
-from glossy.store import MemoryStore, TiledStore
-from glossy.transcribe import MockTranscriber
+from tegel_stem.api.app import create_app
+from tegel_stem.clock import MockClock
+from tegel_stem.config import Settings
+from tegel_stem.mock import scripted_utterance
+from tegel_stem.store import MemoryStore, TiledStore
+from tegel_stem.transcribe import MockTranscriber
 
 from .conftest import AUTH
 
@@ -198,7 +198,7 @@ def test_requeue_after_restart() -> None:
 @pytest.mark.tiled
 def test_utterances_in_tiled(tiled_server) -> None:
     uri, key = tiled_server
-    store = TiledStore(uri, key, root=f"glossy-test-{uuid.uuid4().hex[:8]}")
+    store = TiledStore(uri, key, root=f"stem-test-{uuid.uuid4().hex[:8]}")
     with make_client(store=store) as c:
         sid = open_session(c)
         r, u = upload(c, sid, "t1")

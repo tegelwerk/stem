@@ -2,17 +2,17 @@
 
 Each utterance recorded under a prompt carries the expected answer in its
 context ("prompt": {text, mode, targets}). For every expected target this
-module compares the link GLOSSY made with what the records show, and sorts
+module compares the link stem made with what the records show, and sorts
 each miss by who caused it:
 
   user    the person did something other than the prompt asked
           (clicked another shape, clicked during a rest prompt, never reached
           the shape, said a different sentence)
-  system  the person did what was asked and GLOSSY still got it wrong
+  system  the person did what was asked and stem still got it wrong
           (click or rest outside the time window, pointer resting but above the
           speed threshold, a word misheard or added, matching paired wrongly)
 
-Only system misses count against GLOSSY.
+Only system misses count against stem.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ import statistics
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from glossy.grounding import DEFAULTS, _clean, deictic_indices
+from tegel_stem.grounding import DEFAULTS, _clean, deictic_indices
 
 
 @dataclass
@@ -248,7 +248,7 @@ def summarise(findings: list[Finding]) -> dict[str, Any]:
 def diagnose_session(
     base: str, token: str, session_id: str | None = None, out=print
 ) -> dict[str, Any]:
-    from glossy.bench import Client
+    from tegel_stem.bench import Client
 
     c = Client(base, token)
     if not session_id or session_id == "latest":

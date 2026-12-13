@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from glossy import calibration
-from glossy.bench import Clip, evaluate, fit
-from glossy.onsets import DEFAULT_PARAMS
+from tegel_stem import calibration
+from tegel_stem.bench import Clip, evaluate, fit
+from tegel_stem.onsets import DEFAULT_PARAMS
 
 
 def _samples(shift_ms: float):

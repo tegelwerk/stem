@@ -1,4 +1,4 @@
-// GLOSSY event logger (Phase 2).
+// stem event logger (Phase 2).
 //
 // Records two things from a pointing device:
 //   events  explicit actions (click, select, ...) with a payload, e.g. {item, x, y}

@@ -1,4 +1,4 @@
-// GLOSSY browser-side mocks: bad clocks, bad networks, and a fake microphone.
+// stem browser-side mocks: bad clocks, bad networks, and a fake microphone.
 //
 // Server-side clock faults are set through the API (PUT /mock/clock) when the
 // service runs with --mock. The helpers here add faults on the browser side.
@@ -28,7 +28,7 @@ export function flakyFetch({ upMs = 0, downMs = 0, jitterMs = 0, failRate = 0, b
   };
 }
 
-// Deterministic word timings for a script, matching glossy.mock.speech.scripted_utterance.
+// Deterministic word timings for a script, matching tegel_stem.mock.speech.scripted_utterance.
 export function scriptTimings(text, { wordsPerMinute = 150, leadMs = 300, tailMs = 300, gapMs = 60, pauses = {} } = {}) {
   const tokens = text.split(/\s+/).filter(Boolean);
   if (!tokens.length) return { text, words: [], durationMs: leadMs + tailMs };

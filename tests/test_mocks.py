@@ -7,8 +7,8 @@ import wave
 
 import pytest
 
-from glossy.clock import MockClock
-from glossy.mock import scripted_utterance
+from tegel_stem.clock import MockClock
+from tegel_stem.mock import scripted_utterance
 
 
 def test_mock_clock_offset_and_drift() -> None:

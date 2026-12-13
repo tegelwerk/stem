@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GLOSSY · Phase 0 · Session page</title>
+<title>stem · Phase 0 · Session page</title>
 <style>
   :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; font-family: system-ui, sans-serif; color: var(--ink); }
   body { max-width: 960px; margin: 24px auto; padding: 0 16px; }
@@ -26,7 +26,7 @@
 </style>
 </head>
 <body>
-<h1>GLOSSY · Phase 0 · Session page</h1>
+<h1>stem · Phase 0 · Session page</h1>
 <div class="sub">Opens a session, keeps this browser's clock aligned with the server, and lets you break the clock on purpose.</div>
 
 <fieldset>
@@ -53,7 +53,7 @@
 
 <fieldset style="margin-top:16px">
   <legend>Mock time faults</legend>
-  <div style="font-size:12px;color:var(--quiet);margin-bottom:8px">Server faults need <code>glossy serve --mock</code>. Browser faults apply to this page only.</div>
+  <div style="font-size:12px;color:var(--quiet);margin-bottom:8px">Server faults need <code>stem serve --mock</code>. Browser faults apply to this page only.</div>
   <div style="margin-bottom:8px"><b style="font-size:13px">Server clock</b>
     <label>offset ms <input type="number" id="s_off" value="0"></label>
     <label>drift ppm <input type="number" id="s_drift" value="0"></label>
@@ -190,7 +190,7 @@ $("mockmic").onclick = () => {
 };
 
 // Expose for scripted tests.
-window.glossyToy = { get sync() { return sync; }, get session() { return session; }, points };
+window.stemToy = { get sync() { return sync; }, get session() { return session; }, points };
 </script>
 </body>
 </html>

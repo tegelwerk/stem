@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from glossy.diagnose import analyse, summarise
+from tegel_stem.diagnose import analyse, summarise
 
 W0 = 10_000.0  # server time of the deictic word
 

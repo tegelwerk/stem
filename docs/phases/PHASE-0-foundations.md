@@ -6,7 +6,7 @@
 
 ## Goal
 
-A running GLOSSY service on the DGX Spark and on a Mac, with Tiled as its store, that can open a session and keep a browser's clock aligned with the server.
+A running stem service on the DGX Spark and on a Mac, with Tiled as its store, that can open a session and keep a browser's clock aligned with the server.
 
 ## Scope
 
@@ -27,18 +27,18 @@ Out: audio upload, events, ontologies.
 
 - [x] Package skeleton, `pyproject.toml`, pre-commit, CI workflow.
 - [x] Tiled config and a `store` module that creates a session container with metadata (plus an in-memory store with the same interface).
-- [x] FastAPI app, settings, HTTPS dev certificates (`glossy dev-cert`, or mkcert), token stub.
+- [x] FastAPI app, settings, HTTPS dev certificates (`stem dev-cert`, or mkcert), token stub.
 - [x] Session endpoints writing to Tiled.
 - [x] Clock endpoint returning NTP-style timestamps in UTC ms.
 - [x] `clients/js/clock.js`: offset estimation every few minutes.
-- [x] Mocks: `glossy.clock.MockClock`, `PUT /mock/clock`, `clients/js/mock.js`, `glossy.mock.scripted_utterance`.
+- [x] Mocks: `tegel_stem.clock.MockClock`, `PUT /mock/clock`, `clients/js/mock.js`, `tegel_stem.mock.scripted_utterance`.
 - [x] Toy application.
 - [x] Headless browser test of the toy (`scripts/e2e_phase0.py`).
 - [x] Setup notes for Spark and Mac in the README.
 
 ## Deliverable
 
-`glossy serve` starts the API against a Tiled server; sessions appear as Tiled containers.
+`stem serve` starts the API against a Tiled server; sessions appear as Tiled containers.
 
 ## Toy application: Session page
 
@@ -46,7 +46,7 @@ Out: audio upload, events, ontologies.
 
 ## Test protocol
 
-1. Start Tiled and GLOSSY on the Spark.
+1. Start Tiled and stem on the Spark.
 2. Open the toy page from a laptop and from a phone on the same network over HTTPS.
 3. Let it run for 10 minutes.
 4. Open the session container in Tiled and check its metadata.
@@ -93,5 +93,5 @@ Still to do: run on the DGX Spark from the README alone, run the toy page on the
 | 2026-12-04 | Mocks added to scope: clock faults, network faults, scripted speech, fake microphone | Test time and speech handling without a person or a misbehaving network |
 | 2026-12-04 | Clock endpoint returns t0, t1, t2 (NTP style) rather than one timestamp | Lets the client separate offset from round-trip delay |
 | 2026-12-04 | Tiled API keys must be alphanumeric | Tiled rejects other characters at startup |
-| 2026-12-04 | Toy and client folders found from GLOSSY_STATIC_ROOT, then the working directory, then the source tree | The installed package location was not the repo on the Mac |
+| 2026-12-04 | Toy and client folders found from STEM_STATIC_ROOT, then the working directory, then the source tree | The installed package location was not the repo on the Mac |
 | 2026-12-04 | Phase accepted on the Mac; Spark and phone checks deferred to the start of Phase 1 | Mac results sufficient to proceed |

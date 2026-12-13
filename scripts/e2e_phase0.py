@@ -1,6 +1,6 @@
 """End-to-end check of the Phase 0 toy in a headless browser.
 
-Needs a running GLOSSY in mock mode (``glossy serve --mock``) and Playwright.
+Needs a running stem in mock mode (``stem serve --mock``) and Playwright.
 Opens a session, then injects clock faults and checks the estimate follows them:
 
 1. no faults: offset near 0
@@ -34,14 +34,14 @@ def main() -> int:
         page.goto(f"{a.base}/toys/phase0-session/")
         page.fill("#every", "1")
         page.click("#open")
-        page.wait_for_function("window.glossyToy.points.length >= 3", timeout=20000)
+        page.wait_for_function("window.stemToy.points.length >= 3", timeout=20000)
 
         def offset_after(settle_points: int = 3) -> float:
-            n = page.evaluate("window.glossyToy.points.length")
+            n = page.evaluate("window.stemToy.points.length")
             page.wait_for_function(
-                f"window.glossyToy.points.length >= {n + settle_points}", timeout=30000
+                f"window.stemToy.points.length >= {n + settle_points}", timeout=30000
             )
-            return float(page.evaluate("window.glossyToy.points.at(-1).offset"))
+            return float(page.evaluate("window.stemToy.points.at(-1).offset"))
 
         def server(off: float = 0, jit: float = 0, dly: float = 0) -> None:
             page.fill("#s_off", str(off))

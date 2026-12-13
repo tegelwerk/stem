@@ -1,6 +1,6 @@
-"""GLOSSY ontology files: load, validate, build the transcription prompt, match words.
+"""stem ontology files: load, validate, build the transcription prompt, match words.
 
-An ontology is a YAML file (schema ``glossy/ontology/0.1``) with terms,
+An ontology is a YAML file (schema ``stem/ontology/0.1``) with terms,
 qualifiers, commands and an output schema; see
 ``ontologies/petiole-anatomy/0.1.0.yaml`` for the layout. This module covers
 what Phase 3 needs first: checking a file, turning its core terms into a
@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-SCHEMA = "glossy/ontology/0.1"
+SCHEMA = "stem/ontology/0.1"
 LEVELS = {"organ", "tissue", "cell", "structure", "substance", "space", "artifact", "context"}
 CURIE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*:[A-Za-z0-9_.-]+$")
 
