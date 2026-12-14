@@ -11,21 +11,28 @@ Push-to-talk annotation for scientific images: an expert points and speaks, and 
 On PyPI as `stemwerk` (the name `stem` was taken); the proef editor installs it for you (`pip install "proefwerk[mac]"`). Python 3.11 or newer. Use a plain venv (mamba is not needed and is unreliable on the DGX Spark).
 
 ```bash
-git clone https://github.com/tegelwerk/stem && cd stem
-python3 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"
+pip install "stemwerk[server,mlx]"       # Mac (Apple silicon): mlx-whisper on Metal
+pip install "stemwerk[server,whisper]"   # the Spark or any Linux: faster-whisper (CUDA when present)
 ```
 
-The same commands work on the DGX Spark (Linux aarch64) and on a Mac (Apple Silicon).
+Always pick the speech engine for the machine: without `[mlx]` or `[whisper]` there is none. `stem serve` then falls back to the mock transcriber, and `--transcriber mlx-whisper` (what proef's `start_all.sh` asks for on a Mac) stops with `No module named 'mlx_whisper'`. To add it afterwards: `pip install mlx-whisper` (or `faster-whisper`).
 
-A real transcriber is optional; without one stem uses the mock transcriber.
+| Needed for | macOS (Apple silicon) | Linux (the Spark, workstations) |
+|---|---|---|
+| speech engine | `[mlx]`: mlx-whisper | `[whisper]`: faster-whisper |
+| ffmpeg (decodes the browser's audio) | `brew install ffmpeg` or `conda install -c conda-forge ffmpeg` | `apt install ffmpeg` or conda-forge |
+| the Whisper model (about 1.5 GB for large-v3-turbo) | downloaded on the first start, then cached | same |
+| Tiled (sessions, audio, transcripts) | `[server]` | `[server]` |
+
+From a clone, for development:
 
 ```bash
-pip install -e ".[dev,mlx]"       # Mac: mlx-whisper (Metal); also needs ffmpeg: brew install ffmpeg
-pip install -e ".[dev,whisper]"   # Spark or any Linux: faster-whisper
+git clone https://github.com/tegelwerk/stem && cd stem
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev,server,mlx]"       # Linux: [dev,server,whisper]; tests alone need only [dev]
 ```
 
-The first transcription downloads the Whisper model (about 1.5 GB for large-v3-turbo).
+The same commands work on the DGX Spark (Linux aarch64) and on a Mac (Apple silicon).
 
 ## Run
 
