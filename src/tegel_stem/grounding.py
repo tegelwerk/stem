@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 DEICTIC = {"this", "that", "these", "those", "here", "there"}
-EXPLICIT_TYPES = {"click", "select", "pick", "box", "sphere", "range"}
+EXPLICIT_TYPES = {"click", "select", "pick", "box", "sphere", "range", "roi", "joint"}
 
 DEFAULTS: dict[str, float] = {
     "before_ms": 1500.0,  # an event may come this long before the word starts
@@ -60,6 +60,7 @@ class Link:
     event_type: str | None = (
         None  # for method "click": the explicit event's type (click, select, ...)
     )
+    locus: dict[str, Any] | None = None  # data coordinates of the target, when sent
 
 
 def _clean(w: str) -> str:
@@ -127,7 +128,9 @@ def _align(
 def _summary(span: list[dict[str, Any]], kind: str) -> dict[str, Any]:
     items = [x.get("item") for x in span if x.get("item")]
     item = max(set(items), key=items.count) if items else None
+    on_item = [x for x in span if x.get("item") == item and x.get("locus")]
     return {
+        "locus": on_item[len(on_item) // 2]["locus"] if on_item else None,
         "t0": span[0]["t_ms"],
         "t1": span[-1]["t_ms"],
         "x": sum(x["x"] for x in span) / len(span),
@@ -245,6 +248,7 @@ def ground(
                         "duration_ms": d["t1"] - d["t0"],
                         "x": d["x"],
                         "y": d["y"],
+                        "locus": d.get("locus"),
                     }
                 )
         j = assign[k]
@@ -255,7 +259,7 @@ def ground(
             links.append(
                 Link(wi, w["word"], s, e, "click", pl.get("item"), gap,
                      round(math.exp(-abs(gap) / 1000.0), 3), ev.get("event_id"), pl.get("x"), pl.get("y"), cands,
-                     ev.get("type"))
+                     ev.get("type"), pl.get("locus"))
             )  # fmt: skip
             continue
         dwell_c = [c for c in cands if c["method"] == "dwell"]
@@ -264,14 +268,15 @@ def ground(
             c = min(dwell_c, key=lambda c: (abs(c["gap_ms"]), -c["duration_ms"]))
             links.append(
                 Link(wi, w["word"], s, e, "dwell", c["item"], c["gap_ms"],
-                     round(0.8 * math.exp(-abs(c["gap_ms"]) / 800.0), 3), None, c["x"], c["y"], cands)
+                     round(0.8 * math.exp(-abs(c["gap_ms"]) / 800.0), 3), None, c["x"], c["y"], cands,
+                     None, c.get("locus"))
             )  # fmt: skip
             continue
         ptr = _pointer_at(trace, s)
         if ptr is not None and abs(ptr["t_ms"] - s) <= 500:
             links.append(
                 Link(wi, w["word"], s, e, "pointer", ptr.get("item") or None, ptr["t_ms"] - s, 0.3,
-                     None, ptr["x"], ptr["y"], cands)
+                     None, ptr["x"], ptr["y"], cands, None, ptr.get("locus"))
             )  # fmt: skip
         else:
             links.append(Link(wi, w["word"], s, e, "none", None, None, 0.0, candidates=cands))

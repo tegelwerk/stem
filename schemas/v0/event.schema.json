@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/event.schema.json",
   "title": "Event",
-  "description": "One explicit action (click, select, box, ...) in the client's local time.",
-  "x-stem-contract": "0.1",
+  "description": "One action in the client's local time: click, select, box; view (a view's screen transform changed); range, roi and joint (spectral and region selections). Other types are stored and grounded when they carry payload.item.",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "event_id": {
@@ -37,6 +37,17 @@
         "target": {
           "type": "object",
           "description": "Accessibility description of the element (a11y.js describeAt)."
+        },
+        "locus": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/locus"
+        },
+        "view": {
+          "type": "string",
+          "description": "The view the event happened in."
+        },
+        "view_group": {
+          "type": "string",
+          "description": "Views that show the same data together (a map and its spectrum) share a group."
         }
       },
       "additionalProperties": true
@@ -47,5 +58,283 @@
     "event_id",
     "type",
     "t_local_ms"
+  ],
+  "$defs": {
+    "view": {
+      "type": "object",
+      "properties": {
+        "view": {
+          "type": "string"
+        },
+        "layer": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/layer_id"
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "maxItems": 2,
+          "description": "Layer axes shown on screen x and (for 2D) screen y."
+        },
+        "scale": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "description": "Screen pixels per level-0 index unit, per screen axis."
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Screen position of index 0, per screen axis: screen = offset + scale * index."
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Pyramid level drawn (resolution only; index stays level 0)."
+        },
+        "view_group": {
+          "type": "string"
+        },
+        "slice": {
+          "type": "object",
+          "description": "Fixed indices of axes not on screen, e.g. {\"z\": 57}."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "view",
+        "layer",
+        "axes",
+        "scale",
+        "offset"
+      ]
+    },
+    "range": {
+      "type": "object",
+      "properties": {
+        "layer": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/layer_id"
+        },
+        "axis": {
+          "type": "string"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "from_index": {
+          "type": "number"
+        },
+        "to_index": {
+          "type": "number"
+        },
+        "view": {
+          "type": "string"
+        },
+        "view_group": {
+          "type": "string"
+        },
+        "item": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item_range"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "layer",
+        "axis",
+        "from",
+        "to"
+      ]
+    },
+    "roi": {
+      "type": "object",
+      "properties": {
+        "roi_id": {
+          "type": "string"
+        },
+        "layer": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/layer_id"
+        },
+        "shape": {
+          "type": "string",
+          "description": "box, polygon, lasso, brush, mask; others may be added."
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "Level-0 index coordinates: two corners for a box, the outline for a polygon or lasso."
+        },
+        "world": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "mask_uri": {
+          "type": "string",
+          "description": "For brush and mask regions: a Tiled URI of the mask."
+        },
+        "view": {
+          "type": "string"
+        },
+        "view_group": {
+          "type": "string"
+        },
+        "item": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item_region"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "roi_id",
+        "layer",
+        "shape"
+      ]
+    },
+    "joint": {
+      "type": "object",
+      "properties": {
+        "layer": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/layer_id"
+        },
+        "roi_id": {
+          "type": "string"
+        },
+        "axis": {
+          "type": "string"
+        },
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "view_group": {
+          "type": "string"
+        },
+        "item": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item_joint"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "layer",
+        "roi_id",
+        "from",
+        "to"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "view"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/view"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "range"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/range"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "roi"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/roi"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "joint"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/$defs/joint"
+          }
+        },
+        "required": [
+          "payload"
+        ]
+      }
+    }
   ]
 }

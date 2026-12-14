@@ -7,9 +7,9 @@ Each phase ends with a deliverable that runs in a small toy application and a te
 | 0 ✓ | [Foundations](PHASE-0-foundations.md) | Service skeleton, Tiled store, sessions, clock sync | Session page |
 | 1 ✓ | [Push-to-talk and transcription](PHASE-1-transcription.md) | Utterance upload, Whisper worker, word timings | Talk box |
 | 2 ✓ | [Events and time linking](PHASE-2-events-linking.md) | Event log, pointer traces, word-to-event links | Click-and-say canvas |
-| 2b | [Contract v0 and the proef guard](PHASE-2b-contract-v0.md) | Contract written down, schemas, CI guard for proef, stemwerk 0.1.0 | proef itself |
+| 2b | [Contract v0 and the proef guard](PHASE-2b-contract-v0.md) | Contract written down, schemas, CI guard for proef; 0.2 adds layers, loci and viewer conformance | proef itself; spectral cube |
 | 3 | [Ontology and extraction](PHASE-3-ontology-extraction.md) | Ontology registry, rule and LiteLLM extraction, commands | Shape labeller |
-| 4 | [Coordinate model and data items](PHASE-4-coordinates.md) | Layer declaration, world coordinates, item resolution in Tiled | Zoomable COCO image |
+| 4 (part) | [Coordinate model and data items](PHASE-4-coordinates.md) | Layer declaration, world coordinates, item resolution in Tiled | Zoomable COCO image |
 | 5 | [MVP two-image test](PHASE-5-mvp-test.md) | Level 2 app, scoring harness, JSONL export | Two-image COCO test |
 | 6 | [Contract and conformance](PHASE-6-contract.md) | JSON Schemas, conformance suite, Web Annotation and RO-Crate export | Good app vs broken app |
 | 7 | [3D and petiole micro-CT](PHASE-7-3d-petiole.md) | Rays, spheres, segment sets, reprocessing | Petiole volume annotator |

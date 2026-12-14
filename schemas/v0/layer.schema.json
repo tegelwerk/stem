@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/layer.schema.json",
+  "title": "Layer declaration",
+  "description": "PUT /sessions/{id}/layers/{layer_id}: what a view shows, so stem can turn a pointer into data coordinates and data items, at any zoom, pan or pyramid level.",
+  "x-stem-contract": "0.2",
+  "type": "object",
+  "properties": {
+    "layer_id": {
+      "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/layer_id"
+    },
+    "uri": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Tiled URI of the array or table; null for a derived layer that is computed, not stored."
+    },
+    "kind": {
+      "type": "string",
+      "description": "image, label, spectral_cube, spectrum; others may be added."
+    },
+    "shape": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Level-0 shape, in axis order."
+    },
+    "dtype": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "space, spectral, channel, time; others may be added."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scale": {
+            "type": "number"
+          },
+          "translation": {
+            "type": "number"
+          }
+        },
+        "additionalProperties": true,
+        "required": [
+          "name"
+        ]
+      },
+      "description": "Axis order of the array. Index to world: world = translation + scale * index (OME-NGFF), unless a spectral calibration overrides it."
+    },
+    "spectral": {
+      "type": "object",
+      "properties": {
+        "axis": {
+          "type": "string"
+        },
+        "coefficients": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "world = c0 + c1*i + c2*i^2 + ... for channel index i"
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "values_uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Alternative: a Tiled URI of the world value of every channel."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "axis"
+      ]
+    },
+    "displayed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Axes shown on screen, in screen order (x, then y)."
+    },
+    "pyramid": {
+      "type": "object",
+      "properties": {
+        "levels": {
+          "type": "integer"
+        },
+        "downsample": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "description": "Per level, the factor per axis to level 0."
+        }
+      },
+      "additionalProperties": true
+    },
+    "segmentation_version": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "For label layers: which segmentation; resolution can be rerun when it changes."
+    },
+    "derived": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "Source layer ID."
+        },
+        "region": {
+          "type": "string",
+          "description": "An item of the source: a region, joint or pixel item."
+        },
+        "reduction": {
+          "type": "string",
+          "description": "mean, sum, median, max; others may be added."
+        },
+        "over": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Source axes reduced away."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "from",
+        "reduction"
+      ]
+    },
+    "view_group": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "version": {
+      "type": "integer",
+      "description": "Set by stem: 1 for the first declaration, +1 for each change."
+    },
+    "declared_ms": {
+      "type": "number",
+      "description": "Set by stem."
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "layer_id",
+    "kind",
+    "axes"
+  ]
+}

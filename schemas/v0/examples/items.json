@@ -1,16 +1,174 @@
 {
   "description": "Item strings and what they parse to. Shared by tests of clients/js/items.js and tegel_stem.items.",
   "cases": [
-    { "item": "t:120-151", "parsed": { "kind": "text", "surface": null, "start": 120, "end": 151 } },
-    { "item": "p3/t:0-4", "parsed": { "kind": "text", "surface": "p3", "start": 0, "end": 4 } },
-    { "item": "p2/fig:1", "parsed": { "kind": "figure", "page": 2, "figure": "fig:1" } },
-    { "item": "p2/fig:3b", "parsed": { "kind": "figure", "page": 2, "figure": "fig:3b" } },
-    { "item": "p5/fig@0", "parsed": { "kind": "figure", "page": 5, "figure": "fig@0" } },
-    { "item": "p3/box:72,96.5,200,80", "parsed": { "kind": "box", "page": 3, "rect": [72, 96.5, 200, 80] } },
-    { "item": "p1/box:-1.5,0,10,10", "parsed": { "kind": "box", "page": 1, "rect": [-1.5, 0, 10, 10] } },
-    { "item": "s3", "parsed": { "kind": "app", "item": "s3" } },
-    { "item": "p3/box:1,2,3", "parsed": { "kind": "app", "item": "p3/box:1,2,3" } },
-    { "item": null, "parsed": null },
-    { "item": "", "parsed": null }
+    {
+      "item": "t:120-151",
+      "parsed": {
+        "kind": "text",
+        "surface": null,
+        "start": 120,
+        "end": 151
+      }
+    },
+    {
+      "item": "p3/t:0-4",
+      "parsed": {
+        "kind": "text",
+        "surface": "p3",
+        "start": 0,
+        "end": 4
+      }
+    },
+    {
+      "item": "p2/fig:1",
+      "parsed": {
+        "kind": "figure",
+        "page": 2,
+        "figure": "fig:1"
+      }
+    },
+    {
+      "item": "p2/fig:3b",
+      "parsed": {
+        "kind": "figure",
+        "page": 2,
+        "figure": "fig:3b"
+      }
+    },
+    {
+      "item": "p5/fig@0",
+      "parsed": {
+        "kind": "figure",
+        "page": 5,
+        "figure": "fig@0"
+      }
+    },
+    {
+      "item": "p3/box:72,96.5,200,80",
+      "parsed": {
+        "kind": "box",
+        "page": 3,
+        "rect": [
+          72,
+          96.5,
+          200,
+          80
+        ]
+      }
+    },
+    {
+      "item": "p1/box:-1.5,0,10,10",
+      "parsed": {
+        "kind": "box",
+        "page": 1,
+        "rect": [
+          -1.5,
+          0,
+          10,
+          10
+        ]
+      }
+    },
+    {
+      "item": "s3",
+      "parsed": {
+        "kind": "app",
+        "item": "s3"
+      }
+    },
+    {
+      "item": "p3/box:1,2,3",
+      "parsed": {
+        "kind": "app",
+        "item": "p3/box:1,2,3"
+      }
+    },
+    {
+      "item": "cube/px:120,88",
+      "parsed": {
+        "kind": "pixel",
+        "layer": "cube",
+        "index": [
+          120,
+          88
+        ]
+      }
+    },
+    {
+      "item": "spec.1/px:512",
+      "parsed": {
+        "kind": "pixel",
+        "layer": "spec.1",
+        "index": [
+          512
+        ]
+      }
+    },
+    {
+      "item": "labels/seg:204",
+      "parsed": {
+        "kind": "segment",
+        "layer": "labels",
+        "label": "204"
+      }
+    },
+    {
+      "item": "cube/roi:r3",
+      "parsed": {
+        "kind": "region",
+        "layer": "cube",
+        "roi": "r3"
+      }
+    },
+    {
+      "item": "cube/range:6.2..6.6",
+      "parsed": {
+        "kind": "range",
+        "layer": "cube",
+        "from": 6.2,
+        "to": 6.6
+      }
+    },
+    {
+      "item": "ir/range:1650..1700",
+      "parsed": {
+        "kind": "range",
+        "layer": "ir",
+        "from": 1650,
+        "to": 1700
+      }
+    },
+    {
+      "item": "cube/roi:r3/range:6.2..6.6",
+      "parsed": {
+        "kind": "joint",
+        "layer": "cube",
+        "roi": "r3",
+        "from": 6.2,
+        "to": 6.6
+      }
+    },
+    {
+      "item": "cube/px:1.5,2",
+      "parsed": {
+        "kind": "app",
+        "item": "cube/px:1.5,2"
+      }
+    },
+    {
+      "item": "1cube/roi:r3",
+      "parsed": {
+        "kind": "app",
+        "item": "1cube/roi:r3"
+      }
+    },
+    {
+      "item": null,
+      "parsed": null
+    },
+    {
+      "item": "",
+      "parsed": null
+    }
   ]
 }

@@ -22,15 +22,15 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-CONTRACT_VERSION = "0.1"
+CONTRACT_VERSION = "0.2"
 
 # Event types stem knows how to read. Others are accepted and stored; grounding
 # uses any event that carries payload.item.
-EVENT_TYPES = ("click", "select", "box")
+EVENT_TYPES = ("click", "select", "box", "view", "range", "roi", "joint")
 
 # Stream message types sent on /sessions/{id}/stream. Clients ignore types they
 # do not know.
-MESSAGE_TYPES = ("hello", "pong", "utterance", "transcript", "links", "events")
+MESSAGE_TYPES = ("hello", "pong", "utterance", "transcript", "links", "events", "layer")
 
 log = logging.getLogger("stem.contract")
 

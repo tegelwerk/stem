@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/trace.schema.json",
   "title": "Pointer trace",
   "description": "Pointer samples around a press: meta.trace of an utterance upload.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "client_id": {
@@ -35,9 +35,19 @@
           },
           {
             "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item"
+          },
+          {
+            "oneOf": [
+              {
+                "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/locus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         ],
-        "description": "[t_local_ms, x, y, item]"
+        "description": "[t_local_ms, x, y, item] or [t_local_ms, x, y, item, locus]"
       }
     }
   },

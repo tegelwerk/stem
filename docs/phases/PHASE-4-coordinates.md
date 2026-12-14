@@ -1,6 +1,6 @@
 # Phase 4 — Coordinate model and data items
 
-**Status:** planned
+**Status:** in progress (contract side done 2026-12-14 with Phase 2b item 5; server-side item resolution and the COCO toy open)
 **Builds on:** Phase 3
 **Design sections:** §7, §8 (layer declaration, `screenToWorld`)
 
@@ -22,12 +22,12 @@ Out: 3D rays, boxes and spheres (box tool arrives in Phase 5).
 
 ## Work items
 
-- [ ] Layer declaration endpoint and schema.
-- [ ] Event schema v1 with world coordinates and footprint.
+- [x] Layer declaration endpoint and schema.
+- [x] Event schema v1 with world coordinates and footprint (`locus`, contract 0.2).
 - [ ] Item resolver against Tiled label arrays.
 - [ ] COCO ingest script and COCO ontology.
-- [ ] 2D transform helper with round-trip test.
-- [ ] Toy application.
+- [x] 2D transform helper with round-trip test (`clients/js/view.js`, 1D and 2D).
+- [x] Toy application: `toys/spectral-cube/` (map and spectrum) in place of the zoomable COCO image for the transform; the COCO toy stays for instance accuracy.
 
 ## Deliverable
 
@@ -62,4 +62,5 @@ Annotations whose targets are Tiled URIs plus object IDs, stable under zoom and 
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-14 | Done: layers (`PUT/GET /sessions/{id}/layers`), locus on events, traces and links, `view` events, `range`/`roi`/`joint` events, layer item grammars, `view.js`, conformance check (`GET /sessions/{id}/conformance`, `stem conform`) with the half-pixel round trip, spectral-cube toy and `scripts/e2e_spectral_cube.py`. Open: item resolution against Tiled label arrays (server reads labels under the footprint), COCO ingest and the instance-accuracy test | The viewer contract was needed first, for kaart, without breaking proef |
 | 2026-12-14 | Scope gains spectral layers (`spectral_cube` with a channel-to-energy transform, `spectrum`), derived layers (source URI, region, reduction), an optional structured `target` beside `payload.item`, `range`, `roi` and `joint` events, and `view_group` for linked views; all optional additions to contract v0 (Phase 2b, item 5) | Map and spectrum viewers (kaart) as partner applications, without breaking proef |

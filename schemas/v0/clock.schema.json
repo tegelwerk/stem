@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/clock.schema.json",
   "title": "Clock reply",
   "description": "Reply to GET /sessions/{id}/clock?t0=: NTP-style; t1 and t2 on the server clock.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "t0": {

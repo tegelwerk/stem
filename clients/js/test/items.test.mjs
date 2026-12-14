@@ -23,3 +23,13 @@ test("text.js parseItem and items.js agree on text spans", () => {
     assert.deepEqual(parseItem(c.item), rest);
   }
 });
+
+import { pixelItem, segmentItem, regionItem, rangeItem, jointItem } from "../items.js";
+
+test("layer item builders round-trip", () => {
+  assert.deepEqual(parseAnyItem(pixelItem("cube", [120.7, 88])), { kind: "pixel", layer: "cube", index: [120, 88] });
+  assert.deepEqual(parseAnyItem(segmentItem("labels", 204)), { kind: "segment", layer: "labels", label: "204" });
+  assert.deepEqual(parseAnyItem(regionItem("cube", "r3")), { kind: "region", layer: "cube", roi: "r3" });
+  assert.equal(rangeItem("cube", 6.2, 6.6049), "cube/range:6.2..6.6");
+  assert.deepEqual(parseAnyItem(jointItem("cube", "r3", 6.2, 6.6)), { kind: "joint", layer: "cube", roi: "r3", from: 6.2, to: 6.6 });
+});

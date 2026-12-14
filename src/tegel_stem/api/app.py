@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -133,8 +134,28 @@ class EventBatch(BaseModel):
 class TraceIn(BaseModel):
     client_id: str | None = None
     clock_offset_ms: float | None = None
-    # [t_local_ms, x, y, item] per sample
+    # [t_local_ms, x, y, item] or [t_local_ms, x, y, item, locus] per sample
     samples: list[list[Any]] = Field(default_factory=list)
+
+
+class LayerIn(BaseModel):
+    """A layer declaration (schemas/v0/layer.schema.json). Fields beyond these are kept."""
+
+    model_config = {"extra": "allow"}
+
+    layer_id: str | None = Field(default=None, description="Must match the path if given")
+    uri: str | None = None
+    kind: str
+    shape: list[int] = Field(default_factory=list)
+    dtype: str | None = None
+    axes: list[dict[str, Any]]
+    spectral: dict[str, Any] | None = None
+    displayed: list[str] | None = None
+    pyramid: dict[str, Any] | None = None
+    segmentation_version: str | None = None
+    derived: dict[str, Any] | None = None
+    view_group: str | None = None
+    metadata: dict[str, Any] = Field(default_factory=dict)
 
 
 def correct_events(batch: EventBatch, session_id: str, now_ms: float) -> list[dict[str, Any]]:
@@ -166,6 +187,7 @@ def correct_trace(trace: TraceIn) -> list[dict[str, Any]]:
             "x": float(s[1]),
             "y": float(s[2]),
             "item": s[3] if len(s) > 3 else None,
+            "locus": s[4] if len(s) > 4 and isinstance(s[4], dict) else None,
         }
         for s in trace.samples
         if len(s) >= 3
@@ -513,6 +535,65 @@ def create_app(
         except SessionNotFound as e:
             raise HTTPException(404, f"session {session_id} not found") from e
 
+    # Layers (Phase 4): what each view shows
+
+    @app.put("/sessions/{session_id}/layers/{layer_id}")
+    async def put_layer(session_id: str, layer_id: str, body: LayerIn, user: User) -> JSONResponse:
+        _check_layer_id(layer_id)
+        if body.layer_id not in (None, layer_id):
+            raise HTTPException(422, f"layer_id {body.layer_id} does not match the path")
+        raw = {**body.model_dump(exclude_none=True), "layer_id": layer_id}
+        checker.check("layer", raw, f"layer {layer_id}")
+        record = {**raw, "declared_ms": clock.now_ms(), "declared_by": user}
+        try:
+            before = await asyncio.to_thread(store.get_layer_versions, session_id, layer_id)
+            version = await asyncio.to_thread(store.put_layer, session_id, layer_id, record)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+        created = version > (before[-1]["version"] if before else 0)
+        stored = (await asyncio.to_thread(store.get_layer_versions, session_id, layer_id))[-1]
+        if created:
+            if recorder:
+                recorder.write("layer", raw, session_id)
+            await hub.publish(session_id, {"type": "layer", "layer": stored})
+        return JSONResponse(stored, status_code=201 if created else 200)
+
+    @app.get("/sessions/{session_id}/layers")
+    async def list_layers(session_id: str, user: User) -> list[dict[str, Any]]:
+        try:
+            return await asyncio.to_thread(store.list_layers, session_id)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+
+    @app.get("/sessions/{session_id}/layers/{layer_id}")
+    async def get_layer(session_id: str, layer_id: str, user: User) -> dict[str, Any]:
+        try:
+            versions = await asyncio.to_thread(store.get_layer_versions, session_id, layer_id)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+        if not versions:
+            raise HTTPException(404, f"layer {layer_id} not declared")
+        return {**versions[-1], "versions": len(versions)}
+
+    @app.get("/sessions/{session_id}/conformance")
+    async def conformance(session_id: str, user: User) -> dict[str, Any]:
+        """Replay the session's view states and loci against its declared layers."""
+        from tegel_stem.conformance import check
+
+        def gather() -> dict[str, Any]:
+            events = store.list_events(session_id)
+            layers = store.list_layers(session_id)
+            traces = {
+                u["utterance_id"]: store.get_trace(session_id, u["utterance_id"])
+                for u in store.list_utterances(session_id)
+            }
+            return check(events, layers, traces)
+
+        try:
+            return await asyncio.to_thread(gather)
+        except SessionNotFound as e:
+            raise HTTPException(404, f"session {session_id} not found") from e
+
     @app.get("/sessions/{session_id}/utterances/{utterance_id}/audio")
     async def get_audio(session_id: str, utterance_id: str, user: User) -> Response:
         try:
@@ -582,6 +663,15 @@ def create_app(
             app.mount(prefix, StaticFiles(directory=static_root / rel, html=True), name=rel)
 
     return app
+
+
+def _check_layer_id(layer_id: str) -> None:
+    from tegel_stem.items import LAYER
+
+    if not re.fullmatch(LAYER, layer_id):
+        raise HTTPException(
+            422, "layer id must start with a letter: 1-64 letters, digits, _ . or -"
+        )
 
 
 def _check_id(utterance_id: str) -> None:

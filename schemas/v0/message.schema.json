@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/message.schema.json",
   "title": "Stream message",
   "description": "A message on WS /sessions/{id}/stream. Clients ignore types they do not know; stem may add types within v0.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "required": [
     "type"
@@ -118,6 +118,22 @@
       "required": [
         "type"
       ]
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "layer"
+        },
+        "layer": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/layer.schema.json"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "layer"
+      ]
     }
   },
   "allOf": [
@@ -191,6 +207,18 @@
       },
       "then": {
         "$ref": "#/$defs/events"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "layer"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/layer"
       }
     }
   ]

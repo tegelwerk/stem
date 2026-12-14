@@ -42,15 +42,32 @@ def _lines(path: Path) -> list[dict[str, Any]]:
 def _key(links: dict[str, Any]) -> dict[str, Any]:
     return {
         "links": [
-            (x["word_index"], x["word"], x["item"], x["method"], x.get("event_type"))
+            (
+                x["word_index"],
+                x["word"],
+                x["item"],
+                x["method"],
+                x.get("event_type"),
+                json.dumps(x.get("locus"), sort_keys=True),
+            )
             for x in links["links"]
-        ],
+        ],  # fmt: skip
         "clauses": [(c["text"], c["links"]) for c in links.get("clauses", [])],
     }
 
 
-def test_there_is_a_proef_fixture() -> None:
-    assert any(p.parent.name == "proef" for p in FIXTURES)
+def test_there_are_proef_and_viewer_fixtures() -> None:
+    assert {"proef", "spectral-viewer"} <= {p.parent.name for p in FIXTURES}
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=lambda p: f"{p.parent.name}/{p.name}")
+def test_fixture_conforms(path: Path) -> None:
+    from tegel_stem.conformance import check_recording
+
+    rep = check_recording(_lines(path))
+    assert rep["ok"], rep["findings"]
+    if path.parent.name == "spectral-viewer":
+        assert rep["level"] == 2 and rep["counts"]["located"] > 0
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=lambda p: f"{p.parent.name}/{p.name}")
@@ -64,6 +81,8 @@ def test_fixture_matches_schemas(path: Path) -> None:
             checks = [("utterance-meta", data["meta"])]
         elif kind == "events":
             checks = [("event-batch", data)]
+        elif kind == "layer":
+            checks = [("layer", data)]
         else:
             checks = [("message", data)]
         for schema, record in checks:
@@ -96,6 +115,9 @@ def test_fixture_replays_to_same_links(path: Path) -> None:
             if kind == "session":
                 req = {**data["request"], "session_id": sid}
                 assert c.post("/sessions", headers=AUTH, json=req).status_code == 201
+            elif kind == "layer":
+                url = f"/sessions/{sid}/layers/{data['layer_id']}"
+                assert c.put(url, headers=AUTH, json=data).status_code in (200, 201)
             elif kind == "events":
                 assert c.post(f"/sessions/{sid}/events", headers=AUTH, json=data).status_code == 200
             elif kind == "utterance":

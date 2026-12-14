@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/session.schema.json",
   "title": "Session",
   "description": "Reply to POST /sessions and GET /sessions/{id}.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "session_id": {

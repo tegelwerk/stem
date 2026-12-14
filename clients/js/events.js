@@ -23,6 +23,7 @@ export class EventLogger {
     clock = null, // ClockSync for this device; its estimate converts to server time
     hitTest = () => null, // (x, y) -> item id or null
     describe = null, // optional (x, y) -> target record (see a11y.js describeAt), added to clicks
+    locate = null, // optional (x, y) -> locus in data coordinates (view.js LinearView.locus), added to clicks and trace samples
     sampleHz = 30,
     bufferMs = 15000,
     baseUrl = null,
@@ -31,10 +32,10 @@ export class EventLogger {
     fetch: fetchImpl = (...a) => globalThis.fetch(...a),
     flushMs = 1000,
   } = {}) {
-    Object.assign(this, { clientId, now, clock, hitTest, describe, sampleHz, bufferMs, baseUrl, sessionId, token, flushMs });
+    Object.assign(this, { clientId, now, clock, hitTest, describe, locate, sampleHz, bufferMs, baseUrl, sessionId, token, flushMs });
     this.fetch = fetchImpl;
     this.events = [];   // all explicit events, local time
-    this.trace = [];    // [t, x, y, item]
+    this.trace = [];    // [t, x, y, item] or, with locate, [t, x, y, item, locus]
     this.pending = [];  // events not yet sent
     this.pos = null;    // last known pointer position {x, y}
     this._timers = [];
@@ -65,7 +66,9 @@ export class EventLogger {
     const t = this.now();
     const last = this.trace[this.trace.length - 1];
     if (last && t - last[0] < 1000 / this.sampleHz / 2) return; // avoid doubled samples
-    this.trace.push([t, this.pos.x, this.pos.y, this.hitTest(this.pos.x, this.pos.y)]);
+    const sample = [t, this.pos.x, this.pos.y, this.hitTest(this.pos.x, this.pos.y)];
+    if (this.locate) sample.push(this.locate(this.pos.x, this.pos.y) || null);
+    this.trace.push(sample);
     const cut = t - this.bufferMs;
     while (this.trace.length && this.trace[0][0] < cut) this.trace.shift();
   }
@@ -83,6 +86,13 @@ export class EventLogger {
     this.move(x, y);
     const payload = { item: this.hitTest(x, y), x, y };
     if (this.describe) payload.target = this.describe(x, y);
+    if (this.locate) {
+      const locus = this.locate(x, y);
+      if (locus) {
+        payload.locus = locus;
+        if (locus.view) payload.view = locus.view;
+      }
+    }
     return this.log("click", payload);
   }
 

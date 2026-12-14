@@ -1,6 +1,6 @@
 # Phase 2b — Contract v0 and the proef guard
 
-**Status:** in progress (work items 1–4 done 2026-12-14; item 5 open)
+**Status:** in progress (work items 1–5 done 2026-12-14; releasing stemwerk is open)
 **Builds on:** Phase 2
 **Comes before:** Phase 3 (ontology and extraction)
 **Design sections:** §7, §8, §11
@@ -128,12 +128,12 @@ stem writes under the root container `stem`; proef writes its trail under `proef
 
 Phase 4 as planned, with these additions so map and spectrum viewers fit without a later break:
 
-- [ ] **Layer kinds.** `image`, `label`, `spectral_cube` (axes y, x, channel; index-to-world transform for the spatial axes; a channel-to-energy transform with units such as eV or cm-1), `spectrum`.
-- [ ] **Derived layers.** A layer that is not a Tiled node in its own right (the mean spectrum of a region of a cube) is declared with its source URI, the region and the reduction, so it can be recomputed and resolved.
-- [ ] **Structured target on events.** Optional `target` beside `payload.item`: layer URI, world coordinates or ray, footprint, and the item when resolved.
-- [ ] **New annotation events.** `range` (an interval on a spectral axis), `roi` (box, polygon, lasso, or a mask reference), `joint` (a region plus a range).
-- [ ] **Linked views.** An optional `view_group` on events, so a word said while looking at a spectrum can resolve to the map region that produced it.
-- [ ] **New item grammars** for clients that send strings only: pixel, region and range forms with a layer prefix, following the `p3/...` pattern.
+- [x] **Layer kinds.** `image`, `label`, `spectral_cube` (axes y, x, channel; index-to-world transform for the spatial axes; a channel-to-energy transform with units such as eV or cm-1), `spectrum`.
+- [x] **Derived layers.** A layer that is not a Tiled node in its own right (the mean spectrum of a region of a cube) is declared with its source URI, the region and the reduction, so it can be recomputed and resolved.
+- [x] **Structured target on events.** Optional `target` beside `payload.item`: layer URI, world coordinates or ray, footprint, and the item when resolved.
+- [x] **New annotation events.** `range` (an interval on a spectral axis), `roi` (box, polygon, lasso, or a mask reference), `joint` (a region plus a range).
+- [x] **Linked views.** An optional `view_group` on events, so a word said while looking at a spectrum can resolve to the map region that produced it.
+- [x] **New item grammars** for clients that send strings only: pixel, region and range forms with a layer prefix, following the `p3/...` pattern.
 
 proef needs no change for any of this.
 
@@ -179,6 +179,8 @@ None new for items 1–4: proef is the toy, and the guard is the test. Item 5 us
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-14 | Item 5 shipped as contract 0.2: the structured target is called `locus` (`payload.target` was already taken by the accessibility description); view states are `view` events with a linear screen transform per axis; pixel items list indices in the layer's axis order | `target` would have changed meaning for existing a11y payloads; a linear transform per axis covers maps and spectra and makes replay exact; screen order would differ between viewers |
+| 2026-12-14 | Conformance check added now (replay of view states, half-pixel round trip, item-locus agreement), not left to Phase 6 | The first browser run of the toy showed why: it found a pan logged only at its end and pixel items in screen order |
 | 2026-12-14 | Box and figure grammars live in a new `clients/js/items.js` (with `tegel_stem/items.py`); `text.js` keeps its span functions | proef also parses figure items; one module for all grammars, and proef moves to it once it pins stemwerk 0.1 |
 | 2026-12-14 | The golden proef fixture is synthetic, built from proef's request shapes through the new recorder (`stem serve --record`); a recording of a real session can be added beside it | No browser session could be recorded from here; the recorder makes the real one a drop-in |
 | 2026-12-14 | Schemas are hand-written; a test checks every pydantic API field appears in its schema | Generation would put pydantic's naming in the contract; the test stops drift either way |

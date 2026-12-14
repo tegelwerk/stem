@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/transcript.schema.json",
   "title": "Transcript",
   "description": "A transcript with word timings (offsets in the clip, plus server times).",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "text": {
