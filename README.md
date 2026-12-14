@@ -50,6 +50,8 @@ stem serve --port 8443
 
 Without Tiled, `stem serve --memory` keeps sessions in memory.
 
+The proef editor writes its edit trail (remarks, proposals, decisions, model calls) to the same Tiled server, under `proef/` beside `stem/`; each proposal names the stem utterances behind it as `<session>/<utterance>`.
+
 The transcriber is picked automatically (mlx-whisper on a Mac, faster-whisper elsewhere, if installed; otherwise the mock). Choose it explicitly with `--transcriber mock|mlx-whisper|faster-whisper` and `--model <name>`. The startup lines say which transcriber and which toy folder are in use.
 
 Open <http://127.0.0.1:8443/> for the list of toy pages:
