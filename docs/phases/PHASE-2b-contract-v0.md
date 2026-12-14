@@ -95,7 +95,7 @@ stem writes under the root container `stem`; proef writes its trail under `proef
 2. **Item strings stay.** New structured targets (layer URI, world coordinates, footprint) travel beside `payload.item`, never instead of it. A v0 client that sends only `item` keeps working exactly as now.
 3. **Unknown fields are ignored.** On both sides: stem accepts unknown payload fields, and the reference clients ignore unknown message fields and message types.
 4. **Version handshake.** `/health` and `POST /sessions` report `contract: "0.x"`. A client may declare the version it was built for; no declaration means 0.0.
-5. **Package versions follow the contract.** stemwerk 0.1.x is contract 0.1. proef pins `stemwerk>=0.1,<0.2` once 0.1 is released; its CI keeps testing against stem's main.
+5. **Package versions follow the contract.** stemwerk 0.N.x is contract 0.N, and each minor only adds. proef pins `stemwerk<1` now and raises its floor to the minor it needs once that is released; its CI keeps testing against stem's main.
 6. **Removal needs a major version.** Deprecated fields are marked in the schema and kept until contract 1.0 (Phase 6), with proef moved first.
 
 ## Work items
@@ -122,7 +122,7 @@ stem writes under the root container `stem`; proef writes its trail under `proef
 ### 4. Version handshake and release
 
 - [x] `contract` field on `/health` and on session creation.
-- [ ] Release stemwerk 0.1.0 as contract 0.1 = v0 frozen; proef pins `<0.2`.
+- [ ] Release stemwerk 0.1.0 as contract 0.1; proef pins `<1`.
 
 ### 5. First additive extension: located targets (Phase 4, amended)
 
@@ -183,4 +183,5 @@ None new for items 1–4: proef is the toy, and the guard is the test. Item 5 us
 | 2026-12-14 | The golden proef fixture is synthetic, built from proef's request shapes through the new recorder (`stem serve --record`); a recording of a real session can be added beside it | No browser session could be recorded from here; the recorder makes the real one a drop-in |
 | 2026-12-14 | Schemas are hand-written; a test checks every pydantic API field appears in its schema | Generation would put pydantic's naming in the contract; the test stops drift either way |
 | 2026-12-14 | `/health` reports `contract.version` with the log-only counters; sessions carry `contract` and `client_contract` | Handshake and drift visible in one place |
-| 2026-12-14 | stemwerk 0.1.0 is not released by this change; proef pins `>=0.0.1,<0.2` until it is | proef's publish workflow installs stem from PyPI |
+| 2026-12-14 | stemwerk 0.1.0 is not released by this change; proef pins `>=0.0.1,<1` | proef's publish workflow installs stem from PyPI |
+| 2026-12-14 | Applications pin below 1.0, not below the next minor | Each 0.x minor only adds (rule 1); a `<0.2` pin would have kept proef from the viewer additions in 0.2 |

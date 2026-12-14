@@ -105,7 +105,7 @@ ruff check . && mypy src
 
 ## The application contract
 
-What partner applications (proef, viewers, the toys) may rely on is written down in [docs/contract/v0.md](docs/contract/v0.md), with JSON Schemas in `schemas/v0/` and type declarations beside each browser client. Within v0 it only grows; `/health` reports the contract version and a count of records that did not match the schemas (checked, logged, never rejected). Applications pin `stemwerk<0.2`.
+What partner applications (proef, viewers, the toys) may rely on is written down in [docs/contract/v0.md](docs/contract/v0.md), with JSON Schemas in `schemas/v0/` and type declarations beside each browser client. Within v0 it only grows; `/health` reports the contract version and a count of records that did not match the schemas (checked, logged, never rejected). Applications pin below 1.0 (`stemwerk<1`): every 0.x minor only adds.
 
 Three guards keep proef working:
 
