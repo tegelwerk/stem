@@ -1,0 +1,16 @@
+{
+  "description": "Item strings and what they parse to. Shared by tests of clients/js/items.js and tegel_stem.items.",
+  "cases": [
+    { "item": "t:120-151", "parsed": { "kind": "text", "surface": null, "start": 120, "end": 151 } },
+    { "item": "p3/t:0-4", "parsed": { "kind": "text", "surface": "p3", "start": 0, "end": 4 } },
+    { "item": "p2/fig:1", "parsed": { "kind": "figure", "page": 2, "figure": "fig:1" } },
+    { "item": "p2/fig:3b", "parsed": { "kind": "figure", "page": 2, "figure": "fig:3b" } },
+    { "item": "p5/fig@0", "parsed": { "kind": "figure", "page": 5, "figure": "fig@0" } },
+    { "item": "p3/box:72,96.5,200,80", "parsed": { "kind": "box", "page": 3, "rect": [72, 96.5, 200, 80] } },
+    { "item": "p1/box:-1.5,0,10,10", "parsed": { "kind": "box", "page": 1, "rect": [-1.5, 0, 10, 10] } },
+    { "item": "s3", "parsed": { "kind": "app", "item": "s3" } },
+    { "item": "p3/box:1,2,3", "parsed": { "kind": "app", "item": "p3/box:1,2,3" } },
+    { "item": null, "parsed": null },
+    { "item": "", "parsed": null }
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/links.schema.json",
+  "title": "Links",
+  "description": "Grounding result: each deictic word linked to what was pointed at, plus clauses.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "type": "string"
+    },
+    "method": {
+      "type": "string"
+    },
+    "params": {
+      "type": "object"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/link"
+      }
+    },
+    "clauses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/clause"
+      }
+    },
+    "utterance_id": {
+      "type": "string"
+    },
+    "transcript_version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "links"
+  ],
+  "$defs": {
+    "link": {
+      "type": "object",
+      "properties": {
+        "word_index": {
+          "type": "integer"
+        },
+        "word": {
+          "type": "string"
+        },
+        "word_start_ms": {
+          "type": "number"
+        },
+        "word_end_ms": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "description": "click, dwell, pointer or none; new methods may be added."
+        },
+        "item": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item"
+        },
+        "gap_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "event_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "x": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "y": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "candidates": {
+          "type": "array"
+        },
+        "event_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "word_index",
+        "word",
+        "method",
+        "item"
+      ]
+    },
+    "clause": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer"
+        },
+        "word_start": {
+          "type": "integer"
+        },
+        "word_end": {
+          "type": "integer"
+        },
+        "text": {
+          "type": "string"
+        },
+        "t0_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "t1_ms": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "deictics": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "description": "Indices into links."
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "index",
+        "text",
+        "links"
+      ]
+    }
+  }
+}

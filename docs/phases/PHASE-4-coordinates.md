@@ -62,3 +62,4 @@ Annotations whose targets are Tiled URIs plus object IDs, stable under zoom and 
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-14 | Scope gains spectral layers (`spectral_cube` with a channel-to-energy transform, `spectrum`), derived layers (source URI, region, reduction), an optional structured `target` beside `payload.item`, `range`, `roi` and `joint` events, and `view_group` for linked views; all optional additions to contract v0 (Phase 2b, item 5) | Map and spectrum viewers (kaart) as partner applications, without breaking proef |

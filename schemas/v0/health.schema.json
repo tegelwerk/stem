@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/health.schema.json",
+  "title": "Health",
+  "description": "Reply to GET /health (more fields are reported; these are the contract).",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "status": {
+      "const": "ok"
+    },
+    "version": {
+      "type": "string"
+    },
+    "contract": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "checked": {
+          "type": "integer"
+        },
+        "mismatches": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "version"
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "status",
+    "version",
+    "contract"
+  ]
+}

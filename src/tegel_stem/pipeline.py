@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from typing import Any
 
 from fastapi import WebSocket
@@ -51,6 +52,8 @@ class Hub:
 
     def __init__(self) -> None:
         self._clients: dict[str, set[WebSocket]] = defaultdict(set)
+        # Optional observer of every published message (the recorder).
+        self.tap: Callable[[str, dict[str, Any]], None] | None = None
 
     def add(self, session_id: str, ws: WebSocket) -> None:
         self._clients[session_id].add(ws)
@@ -59,6 +62,8 @@ class Hub:
         self._clients[session_id].discard(ws)
 
     async def publish(self, session_id: str, message: dict[str, Any]) -> None:
+        if self.tap is not None:
+            self.tap(session_id, message)
         dead = []
         for ws in list(self._clients.get(session_id, ())):
             try:

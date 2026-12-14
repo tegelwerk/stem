@@ -106,9 +106,19 @@ The Phase 0 toy page exposes the clock faults as controls. With `--mock`, set a 
 
 ```bash
 pytest                                   # starts a temporary Tiled server for the store tests
-node --test clients/js/test/*.test.mjs   # clock estimator, mocks, upload queue
+node --test clients/js/test/*.test.mjs   # clock estimator, mocks, upload queue, item grammars, client surface
 ruff check . && mypy src
 ```
+
+## The application contract
+
+What partner applications (proef, viewers, the toys) may rely on is written down in [docs/contract/v0.md](docs/contract/v0.md), with JSON Schemas in `schemas/v0/` and type declarations beside each browser client. Within v0 it only grows; `/health` reports the contract version and a count of records that did not match the schemas (checked, logged, never rejected). Applications pin below 1.0 (`stemwerk<1`): every 0.x minor only adds.
+
+Three guards keep proef working:
+
+- `tests/test_conformance_fixtures.py` replays recorded sessions in `conformance/fixtures/<app>/` and requires the same links. Record a real session with `stem serve --record DIR` and drop the file there; `conformance/make_proef_fixture.py` writes the synthetic one.
+- `clients/js/test/surface.test.mjs` fails when an export, method or property listed in `conformance/proef-surface.json` disappears.
+- The `proef` job in CI runs proef's tests, builds its dashboard against these clients and runs `proef up` end to end, on every pull request.
 
 Browser checks with Playwright (`pip install playwright && playwright install chromium`), against a running server:
 
@@ -137,8 +147,11 @@ stem bench          # confirm
 
 ```
 src/tegel_stem/        service: api/, store.py (Tiled), pipeline.py, transcribe.py, clock.py, mock/, cli.py
-clients/js/        browser helpers used by the toys: a11y.js, text.js, clock.js, mock.js, recorder.js, uploader.js, stream.js
+clients/js/        browser clients (with .d.ts): a11y.js, text.js, items.js, pdffigures.js, clock.js, mock.js, recorder.js, uploader.js, stream.js, events.js
+schemas/v0/        JSON Schemas of the application contract, stem.jsonld
+conformance/       recorded application sessions and client surfaces that CI replays and checks
 toys/              one throwaway partner application per phase
+docs/contract/     the application contract
 docs/phases/       implementation plan, one document per phase
 tests/
 ```

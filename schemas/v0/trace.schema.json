@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/trace.schema.json",
+  "title": "Pointer trace",
+  "description": "Pointer samples around a press: meta.trace of an utterance upload.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "clock_offset_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "samples": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item"
+          }
+        ],
+        "description": "[t_local_ms, x, y, item]"
+      }
+    }
+  },
+  "additionalProperties": true
+}

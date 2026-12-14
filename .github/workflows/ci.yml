@@ -1,9 +1,10 @@
 name: ci
 
 # Every push to main and every pull request: lint, types and tests, the browser
-# clients' tests, and the package as a user gets it (wheel with the clients inside,
-# installed into a clean environment and started). A green run on main tells proef's
-# CI to test against this stem.
+# clients' tests and type declarations, the package as a user gets it (wheel with
+# the clients and schemas inside, installed into a clean environment and started),
+# and proef against this stem before anything merges (the contract guard,
+# docs/contract/v0.md). A green run on main also tells proef's CI to test against it.
 
 on:
   push:
@@ -37,6 +38,10 @@ jobs:
         with:
           node-version: "22"
       - run: node --test clients/js/test/*.test.mjs
+      - name: Type declarations compile as a partner application uses them
+        run: >-
+          npx -y -p typescript@5 tsc --noEmit --strict --target es2022 --lib dom,es2022
+          --module nodenext --moduleResolution nodenext clients/js/test/types.check.ts
 
   package:
     needs: [python, js]
@@ -47,8 +52,12 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install build && python -m build --outdir dist
-      - name: The wheel carries the browser clients
-        run: python -m zipfile -l dist/*.whl | grep -q "tegel_stem/static/clients/js/recorder.js"
+      - name: The wheel carries the browser clients, their types and the schemas
+        run: |
+          python -m zipfile -l dist/*.whl > files.txt
+          grep -q "tegel_stem/static/clients/js/recorder.js" files.txt
+          grep -q "tegel_stem/static/clients/js/items.d.ts" files.txt
+          grep -q "tegel_stem/static/schemas/v0/message.schema.json" files.txt
       - name: Installed in a clean environment, stem starts and serves its clients
         run: |
           python -m venv /tmp/user
@@ -56,18 +65,55 @@ jobs:
           cd /tmp && /tmp/user/bin/stem serve --memory --mock --port 8498 > /tmp/stem.log 2>&1 &
           for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8498/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8498/health | grep -q '"status":"ok"' || { cat /tmp/stem.log; exit 1; }
+          curl -sf http://127.0.0.1:8498/health | grep -q '"contract":{"version":"0.1"' || { cat /tmp/stem.log; exit 1; }
           curl -sf -o /dev/null http://127.0.0.1:8498/clients/js/recorder.js || { cat /tmp/stem.log; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist/
 
+  # proef against this stem, on every pull request and push, before merging: proef's
+  # tests, its dashboard built against these browser clients, and proef up end to
+  # end (scripts/smoke-up.sh). proef comes from its main branch, so a stem change
+  # that needs a proef change waits for that change to land in proef first.
+  proef:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: stem
+      - uses: actions/checkout@v4
+        with:
+          repository: tegelwerk/proef
+          path: proef
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: proef/dashboard/package-lock.json
+      - name: stem from this change, then proef on top of it
+        run: |
+          pip install -e "./stem[dev]"
+          pip install -e "./proef[dev,llm]"
+          pip list | grep -E "stemwerk|proefwerk"
+      - name: proef's tests
+        working-directory: proef
+        run: pytest -q
+      - name: proef's dashboard against these browser clients
+        working-directory: proef/dashboard
+        run: npm ci && npm test && npm run build:package
+      - name: proef up, end to end
+        run: bash proef/scripts/smoke-up.sh
+
   # proef depends on stem: after a green run on main, run proef's CI against it.
   # Needs a token that may dispatch to tegelwerk/proef (a fine-grained token with
   # Actions: write on that repository), stored as the secret PROEF_DISPATCH_TOKEN.
   # Without it, this step is skipped.
   tell-proef:
-    needs: package
+    needs: [package, proef]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:

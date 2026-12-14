@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json",
+  "title": "Shared definitions",
+  "description": "Item grammars, IDs and times used across the stem contract.",
+  "x-stem-contract": "0.1",
+  "$defs": {
+    "item": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What the pointer was on. Any string is accepted; the grammars under item_grammars are stem's own (docs/contract/v0.md section D)."
+    },
+    "item_text": {
+      "type": "string",
+      "pattern": "^(?:([^/]+)/)?t:(\\d+)-(\\d+)$",
+      "description": "Text span: t:<start>-<end>, optionally <surface>/ in front (p3/t:120-151)."
+    },
+    "item_figure": {
+      "type": "string",
+      "pattern": "^p(\\d+)/(fig[:@][^/]+)$",
+      "description": "Figure on a PDF page: p2/fig:1 (numbered) or p2/fig@0 (unnumbered, by order)."
+    },
+    "item_box": {
+      "type": "string",
+      "pattern": "^p(\\d+)/box:(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)$",
+      "description": "Box on a PDF page: x, y, w, h in PDF points from the top left."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "description": "Client-generated ID (utterances, events): 1-64 letters, digits, - or _."
+    },
+    "ms": {
+      "type": "number",
+      "description": "Milliseconds (UTC epoch on the server clock, or the client's local clock where the name says local)."
+    }
+  }
+}

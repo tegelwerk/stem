@@ -73,3 +73,4 @@ Spoken labels and commands become structured, versioned records tied to targets;
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-14 | New result fields (terms, commands) are optional additions to `schemas/v0/links.schema.json` and `message.schema.json`; the proef guard (Phase 2b) must pass | proef reads the links message; contract v0 is additive only |

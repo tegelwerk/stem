@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     warmup: bool = True
     # Calibration file written by `stem calibrate`; empty: ~/.stem/calibration.json
     calibration: str = ""
+    # Record requests and stream messages as JSON lines here (conformance fixtures).
+    record_dir: str = ""
     # Mock transcriber faults
     mock_transcribe_delay_ms: float = 0.0
     mock_transcribe_noise_ms: float = 0.0
