@@ -63,3 +63,4 @@ Contract v1.0, schemas, conformance suite, and standards-based exports.
 
 | Date | Change | Reason |
 | --- | --- | --- |
+| 2026-12-14 | Starts from `schemas/v0`, `docs/contract/v0.md`, the recorder and the conformance fixtures of Phase 2b; the versioning question is answered there (additive within v0, package minor follows the contract, removal at 1.0) | The contract was written down early to protect proef |

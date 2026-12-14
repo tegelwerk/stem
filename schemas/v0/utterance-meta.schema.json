@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/utterance-meta.schema.json",
+  "title": "Utterance upload meta",
+  "description": "The JSON form field 'meta' of PUT /sessions/{id}/utterances/{uid} (multipart, beside the 'audio' file).",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mime": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "press_start_local_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "press_end_local_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "audio_start_local_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "clock_offset_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "clock_rtt_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "context": {
+      "type": "object",
+      "description": "What the page recorded when the key went down; mock_script here drives the mock transcriber."
+    },
+    "events": {
+      "oneOf": [
+        {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/event-batch.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "trace": {
+      "oneOf": [
+        {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/trace.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

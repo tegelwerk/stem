@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/event-batch.schema.json",
+  "title": "Event batch",
+  "description": "Body of POST /sessions/{id}/events, and meta.events of an utterance upload.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "clock_offset_ms": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Server minus local for the client that made these events."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "https://github.com/tegelwerk/stem/schemas/v0/event.schema.json"
+      }
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "events"
+  ]
+}

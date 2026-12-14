@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/message.schema.json",
+  "title": "Stream message",
+  "description": "A message on WS /sessions/{id}/stream. Clients ignore types they do not know; stem may add types within v0.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "hello": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "hello"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "server_ms": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "session_id"
+      ]
+    },
+    "pong": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "pong"
+        },
+        "server_ms": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type"
+      ]
+    },
+    "utterance": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "utterance"
+        },
+        "utterance": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/utterance.schema.json"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "utterance"
+      ]
+    },
+    "transcript": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "transcript"
+        },
+        "utterance": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/utterance.schema.json"
+        },
+        "transcript": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/transcript.schema.json"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "utterance",
+        "transcript"
+      ]
+    },
+    "links": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "links"
+        },
+        "utterance_id": {
+          "type": "string"
+        },
+        "links": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/links.schema.json"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type",
+        "utterance_id",
+        "links"
+      ]
+    },
+    "events": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "events"
+        },
+        "n": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "type"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "hello"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/hello"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "pong"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/pong"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "utterance"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/utterance"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "transcript"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/transcript"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "links"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/links"
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "events"
+          }
+        }
+      },
+      "then": {
+        "$ref": "#/$defs/events"
+      }
+    }
+  ]
+}

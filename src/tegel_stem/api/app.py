@@ -31,7 +31,9 @@ from pydantic import BaseModel, Field
 from tegel_stem import __version__
 from tegel_stem.clock import Clock, MockClock
 from tegel_stem.config import Settings
+from tegel_stem.contract import CONTRACT_VERSION, Checker
 from tegel_stem.pipeline import Hub, Pipeline
+from tegel_stem.record import Recorder
 from tegel_stem.store import (
     SESSION_SCHEMA,
     UTTERANCE_SCHEMA,
@@ -71,6 +73,9 @@ class SessionCreate(BaseModel):
     name: str | None = None
     ontology: OntologyRef | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    contract: str | None = Field(
+        default=None, description="Contract version the client was built for; absent means 0.0"
+    )
 
 
 class SessionOut(BaseModel):
@@ -81,6 +86,8 @@ class SessionOut(BaseModel):
     ontology: OntologyRef | None
     metadata: dict[str, Any]
     tiled_uri: str | None
+    contract: str = CONTRACT_VERSION
+    client_contract: str | None = None
 
 
 class ClockOut(BaseModel):
@@ -275,6 +282,12 @@ def create_app(
     )
 
     app.state.tokens = tokens
+    checker = Checker()
+    app.state.contract = checker
+    recorder = Recorder(settings.record_dir) if settings.record_dir else None
+    app.state.recorder = recorder
+    if recorder:
+        hub.tap = lambda sid, msg: recorder.write("message", msg, sid)
     static_root = find_static_root(settings.static_root) if settings.serve_toys else None
     app.state.static_root = static_root
 
@@ -283,6 +296,7 @@ def create_app(
         return {
             "status": "ok",
             "version": __version__,
+            "contract": checker.state(),
             "store": type(store).__name__,
             "store_ok": store.ping(),
             "mock": isinstance(clock, MockClock),
@@ -326,12 +340,20 @@ def create_app(
             "ontology": body.ontology.model_dump() if body.ontology else None,
             "metadata": body.metadata,
             "clients": [],
+            "client_contract": body.contract,
         }
         try:
             store.create_session(session_id, record)
         except SessionExists as e:
             raise HTTPException(409, f"session {session_id} exists") from e
-        return _session_out(record, store.session_uri(session_id))
+        out = _session_out(record, store.session_uri(session_id))
+        if recorder:
+            recorder.write(
+                "session",
+                {"request": body.model_dump(), "reply": out.model_dump()},
+                session_id,
+            )
+        return out
 
     @app.get("/sessions", response_model=list[str])
     def list_sessions(user: User) -> list[str]:
@@ -367,9 +389,11 @@ def create_app(
         meta: Annotated[str, Form()] = "{}",
     ) -> JSONResponse:
         try:
-            m = UtteranceMeta.model_validate(json.loads(meta or "{}"))
+            raw_meta = json.loads(meta or "{}")
+            m = UtteranceMeta.model_validate(raw_meta)
         except Exception as e:
             raise HTTPException(422, f"bad meta: {e}") from e
+        checker.check("utterance-meta", raw_meta, f"utterance {utterance_id}")
         _check_id(utterance_id)
         data = await audio.read()
         if not data:
@@ -407,6 +431,12 @@ def create_app(
             )
         except SessionNotFound as e:
             raise HTTPException(404, f"session {session_id} not found") from e
+        if recorder and created:
+            recorder.write(
+                "utterance",
+                {"utterance_id": utterance_id, "mime": audio.content_type, "meta": raw_meta},
+                session_id,
+            )
         if created:
             if m.events and m.events.events:
                 evs = correct_events(m.events, session_id, clock.now_ms())
@@ -460,6 +490,9 @@ def create_app(
 
     @app.post("/sessions/{session_id}/events")
     async def post_events(session_id: str, batch: EventBatch, user: User) -> dict[str, Any]:
+        checker.check("event-batch", batch.model_dump(exclude_unset=True), "events")
+        if recorder:
+            recorder.write("events", batch.model_dump(exclude_unset=True), session_id)
         evs = correct_events(batch, session_id, clock.now_ms())
         try:
             new = await asyncio.to_thread(store.add_events, session_id, evs)
@@ -577,6 +610,7 @@ def _session_out(record: dict[str, Any], uri: str | None) -> SessionOut:
         ontology=record.get("ontology"),
         metadata=record.get("metadata") or {},
         tiled_uri=uri,
+        client_contract=record.get("client_contract"),
     )
 
 

@@ -30,6 +30,8 @@ def _serve(args: argparse.Namespace) -> int:
         overrides["tiled_uri"] = args.tiled_uri
     if args.tiled_api_key:
         overrides["tiled_api_key"] = args.tiled_api_key
+    if args.record:
+        overrides["record_dir"] = args.record
     settings = Settings(**overrides)  # type: ignore[arg-type]
     store: Store
     if args.memory:
@@ -177,6 +179,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--tiled-api-key", help="Tiled API key (default: STEM_TILED_API_KEY)")
     s.add_argument("--mock", action="store_true", help="enable mock clock and /mock endpoints")
     s.add_argument("--mock-clock", help="e.g. offset_ms=250,drift_ppm=100,jitter_ms=5")
+    s.add_argument(
+        "--record", help="write requests and stream messages to DIR as JSON lines (fixtures)"
+    )
     s.add_argument(
         "--transcriber",
         help="mock, faster-whisper or mlx-whisper (default: best installed, else mock)",

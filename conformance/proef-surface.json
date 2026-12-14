@@ -1,0 +1,33 @@
+{
+  "description": "What proef uses of stem's browser clients (tegelwerk/proef at 145447c, dashboard/src). Within contract v0 none of these may be removed or renamed. clients/js/test/surface.test.mjs checks the exports and prototype methods; instance properties are checked where the class can be built without a browser.",
+  "modules": {
+    "clock.js": { "ClockSync": { "methods": ["measure", "start", "stop"] } },
+    "recorder.js": { "PushToTalk": { "methods": ["on", "bindKey", "bindButton"], "properties": ["stream"] } },
+    "uploader.js": { "Uploader": { "methods": ["add"] }, "MemoryStorage": { "methods": ["put", "delete", "all"] } },
+    "stream.js": { "ResultStream": { "methods": ["connect", "on", "close"] } },
+    "events.js": { "EventLogger": { "methods": ["start", "stop", "log", "window", "bind"], "properties": ["now", "hitTest"], "build": true } },
+    "mock.js": { "mockMicrophone": { "function": true } },
+    "text.js": {
+      "SurfaceSet": { "methods": ["add", "wordAt", "bindSelection", "linkTarget"], "properties": ["surfaces"] },
+      "TextSurface": { "methods": ["rangeFor"], "properties": ["root"] },
+      "parseItem": { "function": true }
+    },
+    "pdffigures.js": { "findFigures": { "function": true }, "figureAt": { "function": true } }
+  },
+  "endpoints": [
+    "GET /health",
+    "POST /sessions",
+    "GET /sessions/{id}/clock?t0=",
+    "PUT /sessions/{id}/utterances/{uid}",
+    "WS /sessions/{id}/stream",
+    "GET /clients/js/*"
+  ],
+  "messages_read": {
+    "transcript": ["utterance.utterance_id", "transcript.text", "transcript.words"],
+    "links": ["utterance_id", "links.links", "links.clauses"]
+  },
+  "link_fields_read": ["word", "word_index", "item", "method", "event_type"],
+  "annotation_keys": ["stem:kind", "stem:utterance", "stem:link", "stem:rects", "stem:figure", "stem:item", "stem:name", "stem:position"],
+  "cli": ["stem serve --host --port --memory --mock --tiled-uri --model"],
+  "env": ["STEM_TOKENS", "STEM_TILED_API_KEY", "STEM_TILED_URI"]
+}

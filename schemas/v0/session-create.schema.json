@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/session-create.schema.json",
+  "title": "Session creation",
+  "description": "Body of POST /sessions.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Client-chosen ID; generated if absent."
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ontology": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "contract": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Contract version the client was built for (\"0.1\"). Absent means 0.0."
+    }
+  },
+  "additionalProperties": true
+}

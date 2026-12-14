@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/annotation.schema.json",
+  "title": "Annotation",
+  "description": "W3C Web Annotation as stem's clients and partner applications write it, with stem: extension keys (context schemas/v0/stem.jsonld).",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "@context": {},
+    "id": {
+      "type": "string"
+    },
+    "type": {
+      "const": "Annotation"
+    },
+    "body": {},
+    "target": {},
+    "stem:utterance": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "session": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "id"
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "type",
+    "target"
+  ],
+  "$defs": {
+    "target_extensions": {
+      "type": "object",
+      "properties": {
+        "stem:kind": {
+          "type": "string",
+          "description": "text, figure, region, source, inbox, cursor; new kinds may be added."
+        },
+        "stem:link": {
+          "type": "object",
+          "properties": {
+            "word": {
+              "type": "string"
+            },
+            "word_index": {
+              "type": "integer"
+            },
+            "method": {
+              "type": "string"
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        },
+        "stem:rects": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 4,
+            "maxItems": 4
+          }
+        },
+        "stem:figure": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "number": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "caption": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "additionalProperties": true
+        },
+        "stem:item": {
+          "type": "string"
+        },
+        "stem:name": {
+          "type": "string"
+        },
+        "stem:position": {}
+      },
+      "additionalProperties": true
+    }
+  }
+}

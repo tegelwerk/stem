@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/transcript.schema.json",
+  "title": "Transcript",
+  "description": "A transcript with word timings (offsets in the clip, plus server times).",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "words": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/word"
+      }
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "backend": {
+      "type": "string"
+    },
+    "model": {
+      "type": "string"
+    },
+    "version": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "utterance_id": {
+      "type": "string"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "text",
+    "words"
+  ],
+  "$defs": {
+    "word": {
+      "type": "object",
+      "properties": {
+        "word": {
+          "type": "string"
+        },
+        "start_ms": {
+          "type": "number"
+        },
+        "end_ms": {
+          "type": "number"
+        },
+        "probability": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "start_server_ms": {
+          "type": "number"
+        },
+        "end_server_ms": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true,
+      "required": [
+        "word",
+        "start_ms",
+        "end_ms"
+      ]
+    }
+  }
+}

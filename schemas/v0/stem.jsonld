@@ -1,0 +1,34 @@
+{
+  "@context": {
+    "stem": "https://github.com/tegelwerk/stem/ns#",
+    "stem:kind": {
+      "@id": "stem:kind"
+    },
+    "stem:utterance": {
+      "@id": "stem:utterance",
+      "@type": "@json"
+    },
+    "stem:link": {
+      "@id": "stem:link",
+      "@type": "@json"
+    },
+    "stem:rects": {
+      "@id": "stem:rects",
+      "@type": "@json"
+    },
+    "stem:figure": {
+      "@id": "stem:figure",
+      "@type": "@json"
+    },
+    "stem:item": {
+      "@id": "stem:item"
+    },
+    "stem:name": {
+      "@id": "stem:name"
+    },
+    "stem:position": {
+      "@id": "stem:position",
+      "@type": "@json"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/clock.schema.json",
+  "title": "Clock reply",
+  "description": "Reply to GET /sessions/{id}/clock?t0=: NTP-style; t1 and t2 on the server clock.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "t0": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "t1": {
+      "type": "number"
+    },
+    "t2": {
+      "type": "number"
+    },
+    "mock": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "t1",
+    "t2"
+  ]
+}

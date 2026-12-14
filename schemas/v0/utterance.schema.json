@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/utterance.schema.json",
+  "title": "Utterance",
+  "description": "An utterance record: upload reply, GET, and the 'utterance' stream message.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "utterance_id": {
+      "type": "string"
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "speaker": {
+      "type": "string"
+    },
+    "client_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "mime": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "description": "queued, processing, done or failed; new states may be added."
+    },
+    "press_start_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "press_end_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "audio_start_ms": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "received_ms": {
+      "type": "number"
+    },
+    "context": {
+      "type": "object"
+    },
+    "tiled_uri": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "utterance_id",
+    "session_id",
+    "status"
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tegelwerk/stem/schemas/v0/session.schema.json",
+  "title": "Session",
+  "description": "Reply to POST /sessions and GET /sessions/{id}.",
+  "x-stem-contract": "0.1",
+  "type": "object",
+  "properties": {
+    "session_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_ms": {
+      "type": "number"
+    },
+    "created_by": {
+      "type": "string"
+    },
+    "ontology": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "tiled_uri": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "type": "string",
+      "description": "Contract version the server speaks."
+    },
+    "client_contract": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Contract version the client declared, if any."
+    }
+  },
+  "additionalProperties": true,
+  "required": [
+    "session_id",
+    "created_ms",
+    "created_by",
+    "metadata"
+  ]
+}
