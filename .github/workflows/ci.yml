@@ -1,9 +1,15 @@
 name: ci
 
+# Every push to main and every pull request: lint, types and tests, the browser
+# clients' tests, and the package as a user gets it (wheel with the clients inside,
+# installed into a clean environment and started). A green run on main tells proef's
+# CI to test against this stem.
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   python:
@@ -16,6 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
       - run: pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
@@ -30,3 +37,45 @@ jobs:
         with:
           node-version: "22"
       - run: node --test clients/js/test/*.test.mjs
+
+  package:
+    needs: [python, js]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build --outdir dist
+      - name: The wheel carries the browser clients
+        run: python -m zipfile -l dist/*.whl | grep -q "tegel_stem/static/clients/js/recorder.js"
+      - name: Installed in a clean environment, stem starts and serves its clients
+        run: |
+          python -m venv /tmp/user
+          /tmp/user/bin/pip install --find-links dist "stemwerk[server]"
+          cd /tmp && /tmp/user/bin/stem serve --memory --mock --port 8498 > /tmp/stem.log 2>&1 &
+          for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8498/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8498/health | grep -q '"status":"ok"' || { cat /tmp/stem.log; exit 1; }
+          curl -sf -o /dev/null http://127.0.0.1:8498/clients/js/recorder.js || { cat /tmp/stem.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  # proef depends on stem: after a green run on main, run proef's CI against it.
+  # Needs a token that may dispatch to tegelwerk/proef (a fine-grained token with
+  # Actions: write on that repository), stored as the secret PROEF_DISPATCH_TOKEN.
+  # Without it, this step is skipped.
+  tell-proef:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: ${{ secrets.PROEF_DISPATCH_TOKEN }}
+    steps:
+      - name: Run proef's CI against this stem
+        if: env.TOKEN != ''
+        run: |
+          curl -sf -X POST -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/tegelwerk/proef/dispatches \
+            -d '{"event_type":"stem-updated","client_payload":{"sha":"${{ github.sha }}"}}'
