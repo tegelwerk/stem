@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tegel-stem"
+name = "stemwerk"
 version = "0.0.1"
 description = "stem: push-to-talk voice capture, transcription and grounding of spoken remarks to what is on screen, stored in Tiled (part of tegelwerk)"
 readme = "README.md"
@@ -38,8 +38,21 @@ dev = [
 [project.scripts]
 stem = "tegel_stem.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/tegelwerk/stem"
+Source = "https://github.com/tegelwerk/stem"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/tegel_stem"]
+
+# The browser clients (and the toys that show them) travel with the package, so an
+# installed stem can serve them and proef's dashboard can build against them.
+[tool.hatch.build.targets.wheel.force-include]
+"clients/js" = "tegel_stem/static/clients/js"
+"toys" = "tegel_stem/static/toys"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "clients/js", "toys", "ontologies", "tests", "README.md", "DESIGN.md", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

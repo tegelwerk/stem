@@ -8,7 +8,7 @@ Push-to-talk annotation for scientific images: an expert points and speaks, and 
 
 ## Setup
 
-Python 3.11 or newer. Use a plain venv (mamba is not needed and is unreliable on the DGX Spark).
+On PyPI as `stemwerk` (the name `stem` was taken); the proef editor installs it for you (`pip install "proefwerk[mac]"`). Python 3.11 or newer. Use a plain venv (mamba is not needed and is unreliable on the DGX Spark).
 
 ```bash
 git clone https://github.com/tegelwerk/stem && cd stem

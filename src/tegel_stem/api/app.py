@@ -45,12 +45,14 @@ from tegel_stem.store import (
 from tegel_stem.transcribe import MockTranscriber, Transcriber, default_kind, make_transcriber
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+PACKAGE_STATIC = Path(__file__).resolve().parents[1] / "static"  # in an installed wheel
 
 
 def find_static_root(configured: str = "") -> Path | None:
-    """Folder containing toys/ and clients/: setting, then cwd, then the source tree."""
+    """Folder containing toys/ and clients/: setting, then cwd, then the source
+    tree, then the copy inside the installed package."""
     candidates = [Path(configured)] if configured else []
-    candidates += [Path.cwd(), REPO_ROOT]
+    candidates += [Path.cwd(), REPO_ROOT, PACKAGE_STATIC]
     for c in candidates:
         if (c / "toys").is_dir() and (c / "clients").is_dir():
             return c.resolve()
