@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/links.schema.json",
   "title": "Links",
   "description": "Grounding result: each deictic word linked to what was pointed at, plus clauses.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "schema": {
@@ -105,6 +105,17 @@
             "string",
             "null"
           ]
+        },
+        "locus": {
+          "oneOf": [
+            {
+              "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/locus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Data coordinates of the target, when the application sent them."
         }
       },
       "additionalProperties": true,

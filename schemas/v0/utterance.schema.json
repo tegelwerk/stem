@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/utterance.schema.json",
   "title": "Utterance",
   "description": "An utterance record: upload reply, GET, and the 'utterance' stream message.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "utterance_id": {

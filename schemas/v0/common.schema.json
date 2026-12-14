@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json",
   "title": "Shared definitions",
   "description": "Item grammars, IDs and times used across the stem contract.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "$defs": {
     "item": {
       "type": [
@@ -26,6 +26,92 @@
       "type": "string",
       "pattern": "^p(\\d+)/box:(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)$",
       "description": "Box on a PDF page: x, y, w, h in PDF points from the top left."
+    },
+    "item_pixel": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})/px:(\\d+(?:,\\d+)*)$",
+      "description": "A pixel (or voxel, or channel) of a declared layer: integer level-0 indices in the layer's axis order (cube/px:120,88)."
+    },
+    "item_segment": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})/seg:([^/]+)$",
+      "description": "A segment of a label layer, by label (labels/seg:204)."
+    },
+    "item_region": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})/roi:([^/]+)$",
+      "description": "A region drawn on a layer, by the roi event's roi_id (cube/roi:r3)."
+    },
+    "item_range": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})/range:(-?\\d+(?:\\.\\d+)?)\\.\\.(-?\\d+(?:\\.\\d+)?)$",
+      "description": "A range on a layer's spectral axis, in world units (cube/range:6.2..6.6)."
+    },
+    "item_joint": {
+      "type": "string",
+      "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})/roi:([^/]+)/range:(-?\\d+(?:\\.\\d+)?)\\.\\.(-?\\d+(?:\\.\\d+)?)$",
+      "description": "A region and a spectral range together (cube/roi:r3/range:6.2..6.6)."
+    },
+    "layer_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$",
+      "description": "Layer ID, chosen by the application, unique in the session; also the prefix of the layer's items."
+    },
+    "locus": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "layer",
+        "index"
+      ],
+      "description": "Where the pointer was, in data coordinates of a declared layer, independent of zoom and pan.",
+      "properties": {
+        "layer": {
+          "$ref": "#/$defs/layer_id"
+        },
+        "view": {
+          "type": "string",
+          "description": "The view (canvas) the pointer was in; its last view event gives the screen transform."
+        },
+        "axes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Layer axes the index and world values refer to, in order; default: the layer's displayed axes."
+        },
+        "index": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Fractional level-0 array index on those axes."
+        },
+        "world": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "The same point in world units (layer transform applied)."
+        },
+        "px": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Size of one screen pixel in level-0 index units, per axis."
+        },
+        "footprint": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "Half-width of what the pointer could mean, in index units per axis (px times a tolerance radius)."
+        },
+        "item": {
+          "$ref": "https://github.com/tegelwerk/stem/schemas/v0/common.schema.json#/$defs/item"
+        }
+      }
     },
     "id": {
       "type": "string",

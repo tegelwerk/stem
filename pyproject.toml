@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "stemwerk"
-version = "0.1.0"
+version = "0.2.0"
 description = "stem: push-to-talk voice capture, transcription and grounding of spoken remarks to what is on screen, stored in Tiled (part of tegelwerk)"
 readme = "README.md"
 requires-python = ">=3.11"

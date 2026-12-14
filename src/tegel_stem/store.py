@@ -102,6 +102,25 @@ class Store(Protocol):
 
     def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]: ...
 
+    # Layers (Phase 4): what each view shows, versioned per layer ID
+    def put_layer(self, session_id: str, layer_id: str, record: dict[str, Any]) -> int:
+        """Store a new version of a layer declaration unless it is unchanged; return
+        the current version."""
+        ...
+
+    def get_layer_versions(self, session_id: str, layer_id: str) -> list[dict[str, Any]]: ...
+
+    def list_layers(self, session_id: str) -> list[dict[str, Any]]:
+        """The latest version of every layer."""
+        ...
+
+
+def _same_layer(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    skip = {"version", "declared_ms"}
+    return {k: v for k, v in a.items() if k not in skip} == {
+        k: v for k, v in b.items() if k not in skip
+    }
+
 
 def _in_window(e: dict[str, Any], t0: float | None, t1: float | None) -> bool:
     t = e.get("t_ms")
@@ -121,6 +140,7 @@ class MemoryStore:
         self._events: dict[str, dict[str, dict[str, Any]]] = {}
         self._traces: dict[tuple[str, str], list[dict[str, Any]]] = {}
         self._links: dict[tuple[str, str], list[dict[str, Any]]] = {}
+        self._layers: dict[str, dict[str, list[dict[str, Any]]]] = {}
 
     def create_session(self, session_id: str, metadata: dict[str, Any]) -> dict[str, Any]:
         if session_id in self._sessions:
@@ -229,6 +249,22 @@ class MemoryStore:
 
     def get_links(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
         return copy.deepcopy(self._links.get((session_id, utterance_id), []))
+
+    def put_layer(self, session_id: str, layer_id: str, record: dict[str, Any]) -> int:
+        self.get_session(session_id)
+        versions = self._layers.setdefault(session_id, {}).setdefault(layer_id, [])
+        if versions and _same_layer(versions[-1], record):
+            return int(versions[-1]["version"])
+        versions.append({**copy.deepcopy(record), "version": len(versions) + 1})
+        return len(versions)
+
+    def get_layer_versions(self, session_id: str, layer_id: str) -> list[dict[str, Any]]:
+        self.get_session(session_id)
+        return copy.deepcopy(self._layers.get(session_id, {}).get(layer_id, []))
+
+    def list_layers(self, session_id: str) -> list[dict[str, Any]]:
+        self.get_session(session_id)
+        return [copy.deepcopy(v[-1]) for v in self._layers.get(session_id, {}).values() if v]
 
 
 class TiledStore:
@@ -459,6 +495,8 @@ class TiledStore:
         return sorted((copy.deepcopy(e) for e in evs), key=lambda e: e.get("t_ms") or 0)
 
     def put_trace(self, session_id: str, utterance_id: str, samples: list[dict[str, Any]]) -> None:
+        import json
+
         import pandas as pd
 
         if not samples:
@@ -472,16 +510,23 @@ class TiledStore:
                 "x": [float(s["x"]) for s in samples],
                 "y": [float(s["y"]) for s in samples],
                 "item": [str(s.get("item") or "") for s in samples],
+                "locus": [json.dumps(s["locus"]) if s.get("locus") else "" for s in samples],
             }
         )
         node.write_table(df, key="trace")
 
     def get_trace(self, session_id: str, utterance_id: str) -> list[dict[str, Any]]:
+        import json
+
         node = self._utterance(session_id, utterance_id)
         if "trace" not in node:
             return []
         rows = node["trace"].read().to_dict("records")
-        return [{**r, "item": r["item"] or None} for r in rows]
+        out = []
+        for r in rows:
+            loc = r.pop("locus", "") or ""
+            out.append({**r, "item": r["item"] or None, "locus": json.loads(loc) if loc else None})
+        return out
 
     def add_links(self, session_id: str, utterance_id: str, record: dict[str, Any]) -> int:
         key = (session_id, utterance_id)
@@ -501,6 +546,44 @@ class TiledStore:
             return []
         out = [_to_plain(n.metadata["stem"]) for n in node["links"].values()]
         return sorted(out, key=lambda r: r["version"])
+
+    # Layers: <session>/layers/<layer_id>/v<n>, the declaration in metadata.
+
+    def _layers_node(self, session_id: str) -> Any:
+        session = self._session(session_id)
+        if "layers" not in session:
+            session.create_container("layers", metadata={"stem": {"kind": "layers"}})
+        return session["layers"]
+
+    def put_layer(self, session_id: str, layer_id: str, record: dict[str, Any]) -> int:
+        node = self._layers_node(session_id)
+        if layer_id not in node:
+            node.create_container(layer_id, metadata={"stem": {"kind": "layer"}})
+        ln = node[layer_id]
+        versions = sorted(
+            (_to_plain(n.metadata["stem"]) for n in ln.values()), key=lambda r: r["version"]
+        )
+        if versions and _same_layer(versions[-1], record):
+            return int(versions[-1]["version"])
+        version = len(versions) + 1
+        ln.create_container(f"v{version}", metadata={"stem": {**record, "version": version}})
+        return version
+
+    def get_layer_versions(self, session_id: str, layer_id: str) -> list[dict[str, Any]]:
+        node = self._layers_node(session_id)
+        if layer_id not in node:
+            return []
+        out = [_to_plain(n.metadata["stem"]) for n in node[layer_id].values()]
+        return sorted(out, key=lambda r: r["version"])
+
+    def list_layers(self, session_id: str) -> list[dict[str, Any]]:
+        node = self._layers_node(session_id)
+        out = []
+        for layer_id in node:
+            versions = self.get_layer_versions(session_id, layer_id)
+            if versions:
+                out.append(versions[-1])
+        return out
 
 
 def _to_plain(obj: Any) -> Any:

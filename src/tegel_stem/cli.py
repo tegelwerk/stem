@@ -165,6 +165,28 @@ def _ontology(args: argparse.Namespace) -> int:
     return 0
 
 
+def _conform(args: argparse.Namespace) -> int:
+    import json
+    from pathlib import Path
+
+    from tegel_stem.conformance import check_recording
+
+    lines = [json.loads(x) for x in Path(args.recording).read_text().splitlines() if x.strip()]
+    rep = check_recording(lines, args.session)
+    if args.json:
+        print(json.dumps(rep, indent=2))
+    else:
+        c = rep["counts"]
+        print(
+            f"level {rep['level']}  worst {rep['worst_px']} px  "
+            f"({c['layers']} layers, {c['views']} view states, {c['located']} located, "
+            f"{c['annotations']} annotations)"
+        )
+        for f in rep["findings"]:
+            print(f"  {f['where']}: {f['kind']}: {f['message']}")
+    return 0 if rep["ok"] else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="stem")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -189,6 +211,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--model", help="Whisper model name or path")
     s.add_argument("--log-level", default="info")
     s.set_defaults(func=_serve)
+
+    k = sub.add_parser(
+        "conform", help="check a recording's view states and loci against its declared layers"
+    )
+    k.add_argument("recording", help="a stem recording (stem serve --record DIR)")
+    k.add_argument("--session", help="session ID (default: the first in the file)")
+    k.add_argument("--json", action="store_true", help="print the full report as JSON")
+    k.set_defaults(func=_conform)
 
     c = sub.add_parser("dev-cert", help="make a self-signed certificate for local HTTPS")
     c.add_argument("--out", default="certs")

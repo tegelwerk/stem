@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stem · Spectral cube · map and spectrum</title>
+<style>
+  :root { --ink:#1d1d1b; --quiet:#6b6b66; --rule:#d9d8d2; --accent:#2f6fde; --bad:#c2410c; --ok:#15803d; --warn:#b45309; font-family: system-ui, sans-serif; color: var(--ink); }
+  body { max-width: 1000px; margin: 24px auto; padding: 0 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 18px 0 8px; }
+  .sub { color: var(--quiet); font-size: 13px; margin-bottom: 14px; max-width: 760px; }
+  fieldset { border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; margin: 0 0 10px; }
+  legend { font-size: 13px; color: var(--quiet); padding: 0 6px; }
+  label { font-size: 13px; margin-right: 12px; display: inline-flex; gap: 6px; align-items: center; }
+  input { font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 6px; }
+  button { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: white; cursor: pointer; }
+  button.secondary { background: white; color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  #stage { position: relative; width: 512px; height: 440px; user-select: none; }
+  #stage canvas { position: absolute; left: 0; border: 1px solid var(--rule); border-radius: 6px; cursor: crosshair; touch-action: none; }
+  #map { top: 0; } #spec { top: 280px; }
+  #side { display: flex; gap: 20px; align-items: flex-start; }
+  #readout { font-size: 12px; color: var(--quiet); line-height: 1.6; min-width: 300px; }
+  #ptt { width: 100%; padding: 14px; font-size: 15px; border-radius: 10px; margin-top: 10px; touch-action: none; }
+  #ptt.rec { background: var(--bad); border-color: var(--bad); }
+  .row { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; font-size: 13px; }
+  .lk { display: inline-block; margin: 2px 8px 2px 0; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--ok); }
+  .lk.none { border-color: var(--warn); }
+  code { font-size: 12px; }
+  #conf { font-size: 13px; } #conf .bad { color: var(--bad); } #conf .good { color: var(--ok); }
+  #log { font-size: 12px; color: var(--quiet); max-height: 80px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<h1>stem · Spectral cube</h1>
+<div class="sub">
+  A synthetic X-ray fluorescence map with its spectrum, as a partner viewer of stem's contract would show it.
+  Hold space and talk while you point. Click a pixel ("this pixel"). Drag on the spectrum to pick a band ("this band").
+  Shift-drag on the map to draw a region ("this region"). Use the wheel to zoom and drag to pan.
+  Every event carries its position in data coordinates (a locus), and every zoom or pan is logged as a view state,
+  so stem can check that the two agree and link each word to a pixel, band or region of the declared layer.
+</div>
+
+<fieldset>
+  <legend>Connection</legend>
+  <label>Server <input id="base" size="26"></label>
+  <label>Token <input id="token" value="dev" size="6"></label>
+  <button id="open">Open session</button>
+  <span id="sessionInfo" style="font-size:12px;color:var(--quiet)"></span>
+  <div style="margin-top:8px">
+    <label><input type="radio" name="src" value="mic" checked> Microphone</label>
+    <label><input type="radio" name="src" value="mock"> Mock microphone</label>
+    <label>Mock line <input id="mockLine" value="this pixel is rich in iron" size="30"></label>
+  </div>
+</fieldset>
+
+<div id="side">
+  <div id="stage">
+    <canvas id="map" width="384" height="256"></canvas>
+    <canvas id="spec" width="512" height="160"></canvas>
+  </div>
+  <div id="readout">Open a session to declare the layers.</div>
+</div>
+<button id="ptt" disabled>Open a session first</button>
+
+<h2>Remarks</h2>
+<div id="rows"></div>
+<h2>Conformance <button class="secondary" id="checkBtn" disabled>Check this session</button></h2>
+<div id="conf"></div>
+<div id="log"></div>
+
+<script type="module">
+import { ClockSync } from "../../clients/js/clock.js";
+import { mockMicrophone } from "../../clients/js/mock.js";
+import { PushToTalk } from "../../clients/js/recorder.js";
+import { Uploader, MemoryStorage } from "../../clients/js/uploader.js";
+import { ResultStream } from "../../clients/js/stream.js";
+import { EventLogger } from "../../clients/js/events.js";
+import { LinearView, declareLayer, toWorld, toIndex } from "../../clients/js/view.js";
+import { rangeItem, regionItem, jointItem, parseAnyItem } from "../../clients/js/items.js";
+import { makeCube, windowSum, spectrumAt, regionMean, LINES } from "./cube.js";
+
+const $ = (id) => document.getElementById(id);
+const log = (m) => $("log").insertAdjacentHTML("afterbegin", `<div>${new Date().toLocaleTimeString()} ${m}</div>`);
+$("base").value = new URLSearchParams(location.search).get("base") || location.origin;
+
+// ---- data and layers ----------------------------------------------------------------
+const COEFFS = [0, 0.04]; // channel -> keV
+const cube = makeCube({ coefficients: COEFFS });
+const CUBE = {
+  layer_id: "cube", uri: null, kind: "spectral_cube", shape: [cube.ny, cube.nx, cube.nc], dtype: "float32",
+  axes: [
+    { name: "y", type: "space", unit: "um", scale: 2, translation: 1000 },
+    { name: "x", type: "space", unit: "um", scale: 2, translation: 500 },
+    { name: "channel", type: "spectral", unit: "keV" },
+  ],
+  spectral: { axis: "channel", coefficients: COEFFS, unit: "keV" },
+  displayed: ["x", "y"], view_group: "g1",
+  metadata: { synthetic: "toys/spectral-cube/cube.js makeCube()" },
+};
+
+// Both canvases sit in #stage; the logger is bound to it, so every x, y and
+// every view offset is in stage pixels.
+const MAP = { x: 0, y: 0, w: 384, h: 256 }, SPEC = { x: 0, y: 280, w: 512, h: 160 };
+const map = new LinearView({ view: "map", layer: CUBE, axes: ["x", "y"], viewGroup: "g1" }).fit(0, 0, cube.nx, MAP.w).fit(1, 0, cube.ny, MAP.h);
+const spec = new LinearView({ view: "spec", layer: CUBE, axes: ["channel"], viewGroup: "g1" }).fit(0, 0, cube.nc, SPEC.w);
+const inMap = (x, y) => x >= MAP.x && x < MAP.x + MAP.w && y >= MAP.y && y < MAP.y + MAP.h;
+const inSpec = (x, y) => x >= SPEC.x && x < SPEC.x + SPEC.w && y >= SPEC.y && y < SPEC.y + SPEC.h;
+
+// ---- state --------------------------------------------------------------------------
+let band = [6.2, 6.6];            // keV, what the map shows
+let shown = { kind: "pixel", y: 32, x: 48 }; // what the spectrum shows
+let rois = [];                    // {roi_id, p0, p1}
+let hover = null, drag = null, highlight = null;
+let session = null, logger = null, uploader = null, stream = null, micClock = null;
+const rows = new Map();
+
+// ---- drawing ------------------------------------------------------------------------
+const mctx = $("map").getContext("2d"), sctx = $("spec").getContext("2d");
+const pixels = new ImageData(cube.nx, cube.ny);
+const off = Object.assign(document.createElement("canvas"), { width: cube.nx, height: cube.ny });
+function renderBand() {
+  const img = windowSum(cube, toIndex(CUBE, "channel", band[0]), toIndex(CUBE, "channel", band[1]));
+  let hi = 0; for (const v of img) hi = Math.max(hi, v);
+  for (let p = 0; p < img.length; p++) {
+    const v = Math.min(1, img[p] / (hi || 1)) ** 0.6;
+    pixels.data.set([255 * Math.min(1, 1.6 * v), 255 * v ** 1.6, 255 * v ** 3.5, 255], p * 4);
+  }
+  off.getContext("2d").putImageData(pixels, 0, 0);
+}
+function drawMap() {
+  mctx.setTransform(1, 0, 0, 1, 0, 0);
+  mctx.fillStyle = "#111"; mctx.fillRect(0, 0, MAP.w, MAP.h);
+  mctx.imageSmoothingEnabled = false;
+  const [ox, oy] = [map.offset[0] - MAP.x, map.offset[1] - MAP.y];
+  mctx.drawImage(off, ox, oy, cube.nx * map.scale[0], cube.ny * map.scale[1]);
+  const box = (i0, j0, i1, j1, color, width = 1.5) => {
+    const [a, b] = map.toScreen(i0, j0), [c, d] = map.toScreen(i1, j1);
+    mctx.strokeStyle = color; mctx.lineWidth = width; mctx.strokeRect(a - MAP.x, b - MAP.y, c - a, d - b);
+  };
+  for (const r of rois) box(r.p0[0], r.p0[1], r.p1[0], r.p1[1], "#7dd3fc");
+  if (drag?.kind === "roi") box(drag.p0[0], drag.p0[1], drag.p1[0], drag.p1[1], "#fde047");
+  if (shown.kind === "pixel") box(shown.x, shown.y, shown.x + 1, shown.y + 1, "#22c55e");
+  if (highlight?.kind === "pixel") box(highlight.index[1], highlight.index[0], highlight.index[1] + 1, highlight.index[0] + 1, "#f472b6", 3); // item is y, x
+  if (highlight?.kind === "region" || highlight?.kind === "joint") {
+    const r = rois.find((q) => q.roi_id === highlight.roi);
+    if (r) box(r.p0[0], r.p0[1], r.p1[0], r.p1[1], "#f472b6", 3);
+  }
+}
+function drawSpec() {
+  const s = shown.kind === "pixel" ? spectrumAt(cube, shown.y, shown.x) : shown.spectrum;
+  sctx.clearRect(0, 0, SPEC.w, SPEC.h);
+  const X = (c) => spec.toScreen(c)[0] - SPEC.x;
+  const shade = (lo, hi, color) => { sctx.fillStyle = color; sctx.fillRect(X(toIndex(CUBE, "channel", lo)), 0, X(toIndex(CUBE, "channel", hi)) - X(toIndex(CUBE, "channel", lo)), SPEC.h); };
+  shade(band[0], band[1], "#fde68a88");
+  if (drag?.kind === "range") shade(Math.min(drag.w0, drag.w1), Math.max(drag.w0, drag.w1), "#fde04788");
+  if (highlight?.kind === "range" || highlight?.kind === "joint") shade(highlight.from, highlight.to, "#f472b655");
+  let hi = 0; for (const v of s) hi = Math.max(hi, v);
+  sctx.strokeStyle = "#1d1d1b"; sctx.lineWidth = 1; sctx.beginPath();
+  s.forEach((v, c) => { const y = SPEC.h - 14 - (SPEC.h - 24) * (v / (hi || 1)); c ? sctx.lineTo(X(c + 0.5), y) : sctx.moveTo(X(c + 0.5), y); });
+  sctx.stroke();
+  sctx.fillStyle = "#6b6b66"; sctx.font = "10px system-ui";
+  LINES.forEach((l, k) => { const x = X(toIndex(CUBE, "channel", l.keV)); sctx.fillRect(x, SPEC.h - 12 - 10 * (k % 2), 1, 4); sctx.fillText(l.name, x + 2, SPEC.h - 2 - 10 * (k % 2)); });
+}
+function draw() { drawMap(); drawSpec(); }
+
+function readout(x, y) {
+  const l = inMap(x, y) ? map.locus(x, y) : inSpec(x, y) ? spec.locus(x) : null;
+  const what = shown.kind === "pixel" ? `pixel (${shown.x}, ${shown.y})` : `mean of ${shown.roi}`;
+  $("readout").innerHTML = `Map band ${band[0].toFixed(2)}–${band[1].toFixed(2)} keV · spectrum: ${what}<br>` +
+    (l ? `<code>${l.layer}/${l.view}</code> index [${l.index.map((v) => v.toFixed(2)).join(", ")}]<br>world [${l.world.map((v) => v.toFixed(3)).join(", ")}]<br>px ${l.px.map((v) => v.toFixed(3)).join(", ")}` : "")
+    + `<br>map zoom ${map.scale[0].toFixed(2)} px per pixel`;
+}
+
+// ---- pointer interactions -------------------------------------------------------------
+const stage = $("stage");
+const at = (e) => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const logView = (v) => logger?.log("view", v.state());
+
+stage.addEventListener("pointerdown", (e) => {
+  const [x, y] = at(e);
+  stage.setPointerCapture(e.pointerId);
+  if (inMap(x, y) && e.shiftKey) drag = { kind: "roi", p0: map.toIndex(x, y), p1: map.toIndex(x, y) };
+  else if (inMap(x, y)) {
+    drag = { kind: "pan", last: [x, y], moved: 0 };
+    const [i, j] = map.toIndex(x, y).map(Math.floor);
+    if (i >= 0 && j >= 0 && i < cube.nx && j < cube.ny) { shown = { kind: "pixel", x: i, y: j }; spec.slice = { y: j, x: i }; logView(spec); }
+  } else if (inSpec(x, y)) { const w = toWorld(CUBE, "channel", spec.toIndex(x)[0]); drag = { kind: "range", w0: w, w1: w }; }
+  draw();
+});
+stage.addEventListener("pointermove", (e) => {
+  const [x, y] = at(e); hover = [x, y]; readout(x, y);
+  if (!drag) return;
+  if (drag.kind === "pan") {
+    // Every change of the transform is a view state: loci logged during the pan
+    // must be checkable against the transform they were made with.
+    map.panBy(x - drag.last[0], y - drag.last[1]); logView(map);
+    drag.moved += Math.abs(x - drag.last[0]) + Math.abs(y - drag.last[1]); drag.last = [x, y];
+  }
+  if (drag.kind === "roi") drag.p1 = map.toIndex(x, y);
+  if (drag.kind === "range") drag.w1 = toWorld(CUBE, "channel", spec.toIndex(x)[0]);
+  draw();
+});
+stage.addEventListener("pointerup", async (e) => {
+  const d = drag; drag = null;
+  if (!d) return;
+  const still = d.kind === "pan" ? d.moved < 4 : d.kind === "range" ? Math.abs(d.w1 - d.w0) <= 0.02 : false;
+  if (still) logger?.click(...at(e));
+  if (d.kind === "range" && Math.abs(d.w1 - d.w0) > 0.02) {
+    const [lo, hi] = [Math.min(d.w0, d.w1), Math.max(d.w0, d.w1)];
+    band = [lo, hi]; renderBand();
+    logger?.log("range", { layer: "cube", axis: "channel", from: lo, to: hi, from_index: toIndex(CUBE, "channel", lo),
+      to_index: toIndex(CUBE, "channel", hi), view: "spec", view_group: "g1", item: rangeItem("cube", lo, hi) });
+  }
+  if (d.kind === "roi") {
+    const p0 = d.p0.map((v, k) => Math.max(0, Math.min(v, d.p1[k]))), p1 = d.p0.map((v, k) => Math.max(v, d.p1[k]));
+    if ((p1[0] - p0[0]) * (p1[1] - p0[1]) >= 1) {
+      const roi_id = `r${rois.length + 1}`;
+      rois.push({ roi_id, p0, p1 });
+      logger?.log("roi", { roi_id, layer: "cube", shape: "box", axes: ["x", "y"], points: [p0, p1], world: [map.toWorld(p0), map.toWorld(p1)],
+        view: "map", view_group: "g1", item: regionItem("cube", roi_id) });
+      logger?.log("joint", { layer: "cube", roi_id, axis: "channel", from: band[0], to: band[1], view_group: "g1", item: jointItem("cube", roi_id, band[0], band[1]) });
+      shown = { kind: "region", roi: roi_id, spectrum: regionMean(cube, p0[1], p0[0], p1[1], p1[0]) };
+      if (session) await declareLayer({ baseUrl: $("base").value, sessionId: session.session_id, token: $("token").value }, {
+        layer_id: `cube_${roi_id}`, uri: null, kind: "spectrum", shape: [cube.nc], axes: [CUBE.axes[2]], spectral: CUBE.spectral,
+        derived: { from: "cube", region: regionItem("cube", roi_id), reduction: "mean", over: ["y", "x"] }, view_group: "g1" });
+    }
+  }
+  draw();
+});
+stage.addEventListener("wheel", (e) => {
+  const [x, y] = at(e);
+  if (!inMap(x, y)) return;
+  e.preventDefault();
+  map.zoomAt(e.deltaY < 0 ? 1.25 : 0.8, x, y);
+  logView(map); draw(); readout(x, y);
+}, { passive: false });
+
+// ---- stem session ----------------------------------------------------------------------
+const ptt = new PushToTalk({ keepStream: true });
+let mock = null, pressAt = 0;
+const src = () => document.querySelector("input[name=src]:checked").value;
+function pressContext() {
+  pressAt = logger.now();
+  if (src() !== "mock") return {};
+  const text = $("mockLine").value;
+  mock = mockMicrophone(text); ptt.stream = mock.stream;
+  return { mock_script: JSON.stringify({ text, words: mock.script.words, mock: true }) };
+}
+ptt.on("start", () => { $("ptt").classList.add("rec"); $("ptt").textContent = "Recording… release to send"; });
+ptt.on("error", (e) => log(`recorder: ${e.name || e}`));
+ptt.on("clip", (clip) => {
+  $("ptt").classList.remove("rec"); $("ptt").textContent = "Hold to talk (or hold space) while pointing";
+  if (mock) { const m = mock; setTimeout(() => m.stop(), 300); mock = null; ptt.stream = null; }
+  const t0 = pressAt - 1500, t1 = logger.now();
+  rows.set(clip.id, { status: "uploading" }); render(clip.id);
+  setTimeout(() => uploader.add(clip, logger.window(t0, t1 + 600)), 650);
+});
+
+function render(id) {
+  const row = rows.get(id);
+  let el = document.getElementById(`row-${id}`);
+  if (!el) { el = Object.assign(document.createElement("div"), { id: `row-${id}`, className: "row" }); $("rows").prepend(el); }
+  const links = (row.links?.links || []).map((l) =>
+    `<span class="lk ${l.item ? "" : "none"}" data-item="${l.item || ""}">${l.word} → <code>${l.item || "nothing"}</code> (${l.method}${l.event_type ? " " + l.event_type : ""})</span>`).join("");
+  el.innerHTML = `<div>${row.transcript?.text || `<i>${row.status}</i>`}</div><div>${links}</div>`;
+  el.querySelectorAll(".lk").forEach((s) => s.onmouseenter = () => { highlight = parseAnyItem(s.dataset.item); draw(); });
+}
+
+async function openSession() {
+  const base = $("base").value, token = $("token").value;
+  const r = await fetch(`${base}/sessions`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ name: "spectral cube toy", contract: "0.2", metadata: { toy: "spectral-cube" } }) });
+  session = await r.json();
+  $("sessionInfo").textContent = `session ${session.session_id} · contract ${session.contract}`;
+  const conn = { baseUrl: base, sessionId: session.session_id, token };
+  micClock = new ClockSync({ ...conn, intervalMs: 60000 }); await micClock.measure(); micClock.start();
+  await declareLayer(conn, CUBE);
+  logger = new EventLogger({ clientId: "pointer", clock: micClock, ...conn,
+    hitTest: (x, y) => (inMap(x, y) ? map.pixelItem(x, y) : null),
+    locate: (x, y) => (inMap(x, y) ? map.locus(x, y) : inSpec(x, y) ? spec.locus(x) : null) }).start();
+  // Not logger.bind(stage): that logs a click on every pointer-down, and the start
+  // of a drag (a band, a region, a pan) is not a click. A click is a release
+  // that did not drag; drags log their own range, roi and view events.
+  stage.addEventListener("pointermove", (e) => logger.move(...at(e)));
+  stage.addEventListener("pointerleave", () => logger.leave());
+  logView(map); logView(spec);
+  uploader = new Uploader({ ...conn, clientId: "microphone", clock: micClock, storage: new MemoryStorage(), minBackoffMs: 300 });
+  stream = new ResultStream(conn).connect();
+  stream.on((m) => {
+    if (m.type === "transcript") { const id = m.utterance.utterance_id; rows.set(id, { ...(rows.get(id) || {}), transcript: m.transcript }); render(id); }
+    if (m.type === "links") { const row = rows.get(m.utterance_id) || {}; row.links = m.links; rows.set(m.utterance_id, row); render(m.utterance_id); }
+  });
+  ptt.bindKey(window, pressContext); ptt.bindButton($("ptt"), pressContext);
+  $("ptt").disabled = false; $("ptt").textContent = "Hold to talk (or hold space) while pointing";
+  $("checkBtn").disabled = false;
+  log(`session ${session.session_id}: layer cube declared`);
+}
+
+$("checkBtn").onclick = async () => {
+  const r = await fetch(`${$("base").value}/sessions/${session.session_id}/conformance`, { headers: { Authorization: `Bearer ${$("token").value}` } });
+  const rep = await r.json();
+  $("conf").innerHTML = `<span class="${rep.ok ? "good" : "bad"}">level ${rep.level}, worst ${rep.worst_px} px</span> · ${rep.counts.views} view states, ${rep.counts.located} located, ${rep.counts.annotations} annotations`
+    + rep.findings.slice(0, 20).map((f) => `<div class="bad">${f.where}: ${f.kind}: ${f.message}</div>`).join("");
+};
+$("open").onclick = () => openSession().catch((e) => log(`open: ${e}`));
+
+renderBand(); draw(); readout(-1, -1);
+window.toy = { map, spec, CUBE, cube, ptt, rows, openSession, get session() { return session; }, get logger() { return logger; } };
+</script>
+</body>
+</html>

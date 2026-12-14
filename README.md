@@ -113,6 +113,13 @@ Three guards keep proef working:
 - `clients/js/test/surface.test.mjs` fails when an export, method or property listed in `conformance/proef-surface.json` disappears.
 - The `proef` job in CI runs proef's tests, builds its dashboard against these clients and runs `proef up` end to end, on every pull request.
 
+Viewers (maps, spectra, linked views) declare layers, log a `view` state for every zoom and pan, and put a locus, the pointer in data coordinates, on clicks and trace samples (`clients/js/view.js`). `GET /sessions/{id}/conformance` or `stem conform RECORDING` replays a session against its declared transforms and names each fault. The reference viewer is `toys/spectral-cube/`; check it end to end with
+
+```bash
+stem serve --mock --transcriber mock --port 8443
+python scripts/e2e_spectral_cube.py --chrome /path/to/chrome   # pixel, band and region remarks; conformance level 2
+```
+
 Browser checks with Playwright (`pip install playwright && playwright install chromium`), against a running server:
 
 ```bash

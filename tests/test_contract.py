@@ -53,7 +53,7 @@ def test_unknown_fields_and_event_types_are_accepted() -> None:
         "events": [
             {
                 "event_id": "r1",
-                "type": "range",  # a future type
+                "type": "lasso-hover",  # a type stem does not know
                 "t_local_ms": 5.0,
                 "payload": {"item": "s1", "target": {"layer": "tiled://x"}, "view_group": "g"},
             }

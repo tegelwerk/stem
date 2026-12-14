@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/annotation.schema.json",
   "title": "Annotation",
   "description": "W3C Web Annotation as stem's clients and partner applications write it, with stem: extension keys (context schemas/v0/stem.jsonld).",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "@context": {},

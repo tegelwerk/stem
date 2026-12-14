@@ -3,7 +3,7 @@
   "$id": "https://github.com/tegelwerk/stem/schemas/v0/event-batch.schema.json",
   "title": "Event batch",
   "description": "Body of POST /sessions/{id}/events, and meta.events of an utterance upload.",
-  "x-stem-contract": "0.1",
+  "x-stem-contract": "0.2",
   "type": "object",
   "properties": {
     "client_id": {

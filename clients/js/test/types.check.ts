@@ -48,3 +48,26 @@ export async function session(base: string, token: string, sessionId: string, ho
   clock.stop();
   stream.close();
 }
+
+// A map and its spectrum (a viewer such as the spectral-cube toy).
+import { LinearView, declareLayer, toWorld, type Layer } from "../view.js";
+import { rangeItem, regionItem, jointItem, pixelItem } from "../items.js";
+
+export async function viewer(base: string, token: string, sessionId: string): Promise<void> {
+  const cube: Layer = {
+    layer_id: "cube", kind: "spectral_cube", shape: [64, 96, 256],
+    axes: [{ name: "y", scale: 2 }, { name: "x", scale: 2 }, { name: "channel", type: "spectral" }],
+    spectral: { axis: "channel", coefficients: [0, 0.04], unit: "keV" },
+  };
+  await declareLayer({ baseUrl: base, sessionId, token }, cube);
+  const map = new LinearView({ view: "map", layer: cube, axes: ["x", "y"], scale: [4, 4], viewGroup: "g" });
+  const spec = new LinearView({ view: "spec", layer: cube, axes: ["channel"] }).fit(0, 0, 256, 512);
+  const logger = new EventLogger({ locate: (x, y) => map.locus(x, y), hitTest: (x, y) => map.pixelItem(x, y) ?? pixelItem("cube", [0, 0]) });
+  logger.log("view", { ...map.state() });
+  map.zoomAt(2, 100, 100);
+  logger.log("view", { ...map.state() });
+  const [lo, hi] = [toWorld(cube, "channel", 150), toWorld(cube, "channel", 160)];
+  logger.log("range", { layer: "cube", axis: "channel", from: lo, to: hi, view: spec.view, item: rangeItem("cube", lo, hi) });
+  logger.log("roi", { roi_id: "r1", layer: "cube", shape: "box", points: [[1, 2], [5, 6]], item: regionItem("cube", "r1") });
+  logger.log("joint", { layer: "cube", roi_id: "r1", from: lo, to: hi, item: jointItem("cube", "r1", lo, hi) });
+}

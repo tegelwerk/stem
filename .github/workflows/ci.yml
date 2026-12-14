@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test clients/js/test/*.test.mjs
+      - run: node --test clients/js/test/*.test.mjs toys/*/*.test.mjs
       - name: Type declarations compile as a partner application uses them
         run: >-
           npx -y -p typescript@5 tsc --noEmit --strict --target es2022 --lib dom,es2022
@@ -57,6 +57,8 @@ jobs:
           python -m zipfile -l dist/*.whl > files.txt
           grep -q "tegel_stem/static/clients/js/recorder.js" files.txt
           grep -q "tegel_stem/static/clients/js/items.d.ts" files.txt
+          grep -q "tegel_stem/static/clients/js/view.js" files.txt
+          grep -q "tegel_stem/static/schemas/v0/layer.schema.json" files.txt
           grep -q "tegel_stem/static/schemas/v0/message.schema.json" files.txt
       - name: Installed in a clean environment, stem starts and serves its clients
         run: |
@@ -65,7 +67,7 @@ jobs:
           cd /tmp && /tmp/user/bin/stem serve --memory --mock --port 8498 > /tmp/stem.log 2>&1 &
           for _ in $(seq 1 60); do curl -sf -o /dev/null http://127.0.0.1:8498/health && break; sleep 1; done
           curl -sf http://127.0.0.1:8498/health | grep -q '"status":"ok"' || { cat /tmp/stem.log; exit 1; }
-          curl -sf http://127.0.0.1:8498/health | grep -q '"contract":{"version":"0.1"' || { cat /tmp/stem.log; exit 1; }
+          curl -sf http://127.0.0.1:8498/health | grep -q '"contract":{"version":"0.2"' || { cat /tmp/stem.log; exit 1; }
           curl -sf -o /dev/null http://127.0.0.1:8498/clients/js/recorder.js || { cat /tmp/stem.log; exit 1; }
       - uses: actions/upload-artifact@v4
         with:

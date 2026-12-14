@@ -5,7 +5,10 @@ export interface StemEvent {
   event_id: string; type: string; t_local_ms: number; client_id?: string | null;
   payload: { item?: string | null; x?: number; y?: number; [key: string]: unknown };
 }
-export type TraceSample = [t_local_ms: number, x: number, y: number, item: string | null];
+import type { Locus } from "./view.js";
+export type TraceSample =
+  | [t_local_ms: number, x: number, y: number, item: string | null]
+  | [t_local_ms: number, x: number, y: number, item: string | null, locus: Locus | null];
 export interface EventWindow {
   events: { client_id: string; clock_offset_ms: number | null; events: StemEvent[] };
   trace: { client_id: string; clock_offset_ms: number | null; samples: TraceSample[] };
@@ -14,12 +17,14 @@ export type HitTest = (x: number, y: number) => string | null;
 export class EventLogger {
   constructor(opts?: {
     clientId?: string; now?: () => number; clock?: ClockSync | null; hitTest?: HitTest;
-    describe?: ((x: number, y: number) => unknown) | null; sampleHz?: number; bufferMs?: number;
+    describe?: ((x: number, y: number) => unknown) | null; locate?: ((x: number, y: number) => Locus | null) | null;
+    sampleHz?: number; bufferMs?: number;
     baseUrl?: string | null; sessionId?: string | null; token?: string | null; fetch?: typeof fetch; flushMs?: number;
   });
   clientId: string;
   now: () => number;
   hitTest: HitTest;
+  locate: ((x: number, y: number) => Locus | null) | null;
   events: StemEvent[];
   trace: TraceSample[];
   onEvent(fn: (event: StemEvent) => void): () => void;
